@@ -1,0 +1,9 @@
+# dados pessoais da Lid (memória, logs) nunca vão para o git
+dados/
+.env*
+
+# ambiente do Python
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
