@@ -1,6 +1,6 @@
 # Lid · assistente pessoal do Pedro
 
-Fase atual: **1 · Chat no navegador**.
+Fase atual: **2 · Memória**.
 
 ## Abrir a Lid
 Dê dois cliques em **`iniciar.bat`**, dentro de `C:\Lid`.
@@ -9,8 +9,23 @@ Abre uma janela preta e, logo depois, o navegador com a conversa.
 
 Na página:
 - cada resposta mostra quanto custou, e o topo mostra o gasto da conversa;
-- **Nova conversa** começa do zero (a Lid ainda esquece tudo quando você fecha: memória é a Fase 2);
+- **Nova conversa** limpa a tela; o que a Lid guardou na memória continua;
+- **Memória** mostra tudo o que ela sabe sobre você, com a data, e deixa você esquecer um fato,
+  apagar as conversas de um período ou baixar uma cópia de tudo;
 - Enter envia, Shift+Enter pula linha.
+
+## Como a memória funciona
+- **"Lembra que meu café favorito é espresso"**: ela guarda um fato. Aparece 🧠 na resposta.
+- **"O que você sabe sobre mim?"**: ela conta os fatos, com a data de cada um.
+- **"Esquece o café"**: ela apaga o fato. Aparece 🧹 na resposta.
+- Se você disser algo que contradiz um fato guardado, ela pergunta qual vale antes de trocar.
+- Ela também consegue procurar no que vocês conversaram antes, mesmo sem acento
+  ("reuniao" acha "reunião"), e diz a data ("em 14/12 você me disse…").
+- Ela não guarda senha, chave, CPF ou cartão, mesmo que você peça.
+
+Tudo fica em `C:\Lid\dados\memoria.db`, só no seu computador. Essa pasta nunca vai para o GitHub.
+O que vai para a Anthropic, a cada mensagem, é o texto da conversa e as lembranças que ajudam
+a responder aquela mensagem.
 
 A página só funciona no seu computador: ela não fica visível na internet nem na sua rede,
 e só abre com a senha que o `iniciar.bat` cria cada vez que liga.
@@ -85,12 +100,14 @@ Lid: Oi, Pedro! ...
 (modelo claude-sonnet-5-5 · 40 tokens de entrada, 30 de saída · custo ≈ US$ 0.00038)
 ```
 
-## Portão da Fase 1
-- [ ] uma conversa de 10 trocas funcionou, com a resposta aparecendo enquanto é escrita
-- [ ] o custo aparece em cada resposta e o total no topo
-- [ ] com a internet desligada, aparece "Não consegui falar com a Anthropic" e nada trava;
-      ao religar, a conversa continua
-- [ ] fechando a janela preta e mandando uma mensagem, aparece o aviso de que a Lid está desligada
+## Portão da Fase 2
+- [ ] diga "lembra que meu café favorito é …", **feche a janela preta**, abra o `iniciar.bat` de novo
+      e pergunte "qual é o meu café favorito?": ela sabe, e diz de quando é
+- [ ] fale de uma reunião (com acento) e, numa conversa nova, pergunte sobre a "reuniao" (sem acento):
+      ela acha e cita a data
+- [ ] diga outro café favorito: ela pergunta qual vale antes de trocar
+- [ ] "o que você sabe sobre mim?" bate com o painel **Memória**
+- [ ] pelo painel, esqueça um fato: ele some da lista e ela não lembra mais
 
 ## Comandos
 | Comando | O que faz |

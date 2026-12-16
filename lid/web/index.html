@@ -42,7 +42,23 @@
   .msg.erro { align-self: stretch; max-width: none; background: var(--erro-fundo); color: var(--erro); }
   .msg .info { display: block; margin-top: 6px; color: var(--suave); font-size: 12px; }
   .msg.pensando .corpo::after { content: "…"; color: var(--suave); }
+  .msg .acao { display: block; margin: 4px 0; color: var(--suave); font-size: 13px; }
   .vazio { color: var(--suave); text-align: center; margin-top: 15vh; }
+  dialog {
+    width: min(640px, calc(100vw - 32px)); max-height: 85dvh; border: 1px solid var(--borda);
+    border-radius: 12px; background: var(--cartao); color: var(--texto); padding: 16px 20px;
+  }
+  dialog::backdrop { background: rgb(0 0 0 / .35); }
+  dialog h2 { margin: 0 0 4px; font-size: 18px; }
+  dialog h3 { margin: 20px 0 8px; font-size: 15px; }
+  dialog .dica { color: var(--suave); font-size: 13px; margin: 0 0 8px; }
+  .fato { display: flex; gap: 8px; align-items: flex-start; padding: 8px 0; border-top: 1px solid var(--borda); }
+  .fato div { flex: 1; overflow-wrap: anywhere; }
+  .fato small { display: block; color: var(--suave); }
+  .linha { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+  .linha input { font: inherit; padding: 4px 8px; border-radius: 8px; border: 1px solid var(--borda);
+    background: var(--fundo); color: var(--texto); }
+  #aviso-memoria { color: var(--suave); font-size: 13px; min-height: 1.5em; }
   form {
     display: flex; gap: 8px; padding: 12px 16px; border-top: 1px solid var(--borda);
     background: var(--cartao); max-width: 100%;
@@ -59,6 +75,7 @@
 <header>
   <h1>Lid</h1>
   <button id="nova" type="button">Nova conversa</button>
+  <button id="abrir-memoria" type="button">Memória</button>
   <span class="gasto" id="gasto">Gasto desta conversa: US$ 0,0000</span>
 </header>
 <main id="rolagem">
@@ -66,6 +83,21 @@
     <p class="vazio" id="vazio">Oi, Pedro! Pode falar comigo 😊</p>
   </div>
 </main>
+<dialog id="memoria">
+  <div class="linha"><h2>O que a Lid sabe sobre você</h2><button id="fechar-memoria" type="button" style="margin-left:auto">Fechar</button></div>
+  <p class="dica">Tudo fica num arquivo só seu, neste computador: <span id="arquivo-memoria"></span></p>
+  <div id="lista-fatos"></div>
+  <h3>Apagar conversas de um período</h3>
+  <p class="dica">Apaga o registro das conversas (o que foi dito) entre as duas datas. Os fatos acima continuam.</p>
+  <div class="linha">
+    <label>De <input type="date" id="periodo-de"></label>
+    <label>até <input type="date" id="periodo-ate"></label>
+    <button id="apagar-periodo" type="button">Apagar</button>
+  </div>
+  <h3>Guardar uma cópia</h3>
+  <div class="linha"><button id="exportar" type="button">Baixar tudo (arquivo .json)</button></div>
+  <p id="aviso-memoria"></p>
+</dialog>
 <form id="form">
   <div class="caixa">
     <textarea id="entrada" rows="1" placeholder="Escreva para a Lid… (Enter envia, Shift+Enter pula linha)" autofocus></textarea>
@@ -111,7 +143,7 @@
   async function mandar(texto) {
     bolha("minha", texto);
     const resposta = bolha("lid pensando", "");
-    const corpo = resposta.querySelector(".corpo");
+    let corpo = resposta.querySelector(".corpo");
     enviar.disabled = true;
     let terminou = false;
     try {
@@ -141,11 +173,25 @@
           if (ev.tipo === "texto") {
             resposta.classList.remove("pensando");
             corpo.textContent += ev.texto;
+          } else if (ev.tipo === "acao") {
+            resposta.classList.remove("pensando");
+            const acao = document.createElement("span");
+            acao.className = "acao";
+            acao.textContent = ev.texto;
+            resposta.insertBefore(acao, corpo.nextSibling);
+            // o texto que vier depois da ferramenta continua numa parte nova da bolha
+            const resto = document.createElement("span");
+            resposta.insertBefore(resto, acao.nextSibling);
+            corpo = resto;
           } else if (ev.tipo === "fim") {
             terminou = true;
             resposta.classList.remove("pensando");
-            // numa recusa, o texto parcial é descartado
-            corpo.textContent = ev.texto;
+            // numa recusa, tudo o que apareceu é descartado
+            if (ev.recusada) {
+              resposta.querySelectorAll(".acao, span:not(.corpo)").forEach((e) => e.remove());
+              corpo = resposta.querySelector(".corpo");
+              corpo.textContent = ev.texto;
+            }
             const info = document.createElement("span");
             info.className = "info";
             info.textContent = dolar(ev.custo, 4) + " · " + ev.modelo;
@@ -153,7 +199,7 @@
             gasto.textContent = "Gasto desta conversa: " + dolar(ev.custo_total, 4);
           } else if (ev.tipo === "erro") {
             terminou = true;
-            if (!corpo.textContent) resposta.remove();
+            if (!resposta.textContent) resposta.remove();
             else resposta.classList.remove("pensando");
             mostrarErro(ev.texto);
           }
@@ -165,7 +211,7 @@
         mostrarErro("A resposta foi cortada no meio. Tente mandar de novo.");
       }
     } catch (e) {
-      if (!corpo.textContent) resposta.remove();
+      if (!resposta.textContent) resposta.remove();
       mostrarErro(SEM_SERVIDOR);
     } finally {
       enviar.disabled = false;
@@ -196,6 +242,86 @@
       gasto.textContent = "Gasto desta conversa: " + dolar(0, 4);
     } catch (e) {
       mostrarErro(SEM_SERVIDOR);
+    }
+  });
+
+  // ---------- janela da memória ----------
+  const janela = document.getElementById("memoria");
+  const avisoMemoria = document.getElementById("aviso-memoria");
+  const cabecalho = () => ({ "content-type": "application/json", "x-token": token || "" });
+
+  async function carregarMemoria() {
+    const listaFatos = document.getElementById("lista-fatos");
+    listaFatos.textContent = "Carregando…";
+    try {
+      const r = await fetch("/api/memoria", { headers: cabecalho() });
+      if (!r.ok) throw new Error();
+      const dados = await r.json();
+      document.getElementById("arquivo-memoria").textContent = dados.arquivo;
+      listaFatos.textContent = "";
+      if (!dados.fatos.length) {
+        listaFatos.innerHTML = '<p class="dica">Nenhum fato guardado ainda. Experimente dizer: "lembra que meu café favorito é…"</p>';
+      }
+      for (const f of dados.fatos) {
+        const linha = document.createElement("div");
+        linha.className = "fato";
+        const texto = document.createElement("div");
+        const forte = document.createElement("strong");
+        forte.textContent = f.chave + ": ";
+        texto.append(forte, f.valor);
+        const data = document.createElement("small");
+        data.textContent = "guardado em " + f.quando + (f.origem ? " · " + f.origem : "");
+        texto.appendChild(data);
+        const botao = document.createElement("button");
+        botao.type = "button";
+        botao.textContent = "Esquecer";
+        botao.addEventListener("click", async () => {
+          if (!confirm('Esquecer "' + f.chave + '"? Não dá para desfazer.')) return;
+          const r = await fetch("/api/memoria/esquecer", { method: "POST", headers: cabecalho(), body: JSON.stringify({ chave: f.chave }) });
+          avisoMemoria.textContent = r.ok ? (await r.json()).texto : "Não consegui esquecer.";
+          carregarMemoria();
+        });
+        linha.append(texto, botao);
+        listaFatos.appendChild(linha);
+      }
+    } catch (e) {
+      listaFatos.textContent = SEM_SERVIDOR;
+    }
+  }
+
+  document.getElementById("abrir-memoria").addEventListener("click", () => {
+    avisoMemoria.textContent = "";
+    janela.showModal();
+    carregarMemoria();
+  });
+  document.getElementById("fechar-memoria").addEventListener("click", () => janela.close());
+
+  document.getElementById("apagar-periodo").addEventListener("click", async () => {
+    const de = document.getElementById("periodo-de").value;
+    const ate = document.getElementById("periodo-ate").value;
+    if (!de || !ate) { avisoMemoria.textContent = "Escolha as duas datas."; return; }
+    if (!confirm("Apagar as conversas de " + de.split("-").reverse().join("/") + " até " + ate.split("-").reverse().join("/") + "? Não dá para desfazer.")) return;
+    try {
+      const r = await fetch("/api/memoria/apagar-periodo", { method: "POST", headers: cabecalho(), body: JSON.stringify({ de, ate }) });
+      const dados = await r.json();
+      avisoMemoria.textContent = r.ok ? dados.texto : dados.detail;
+    } catch (e) {
+      avisoMemoria.textContent = SEM_SERVIDOR;
+    }
+  });
+
+  document.getElementById("exportar").addEventListener("click", async () => {
+    try {
+      const r = await fetch("/api/memoria/exportar", { headers: cabecalho() });
+      if (!r.ok) throw new Error();
+      const link = document.createElement("a");
+      link.href = URL.createObjectURL(await r.blob());
+      link.download = "memoria-da-lid.json";
+      link.click();
+      URL.revokeObjectURL(link.href);
+      avisoMemoria.textContent = "Cópia baixada para a sua pasta Downloads.";
+    } catch (e) {
+      avisoMemoria.textContent = SEM_SERVIDOR;
     }
   });
 </script>

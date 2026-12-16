@@ -6,13 +6,13 @@ import httpx
 import pytest
 from fastapi.testclient import TestClient
 
-from lid import cerebro, servidor
+from lid import cerebro, memoria, servidor
 
 
 @pytest.fixture
-def cliente(monkeypatch):
-    servidor.conversa.mensagens = []
-    servidor.conversa.custo_total = 0.0
+def cliente(monkeypatch, tmp_path):
+    monkeypatch.setattr(memoria, "ARQUIVO", tmp_path / "memoria.db")
+    servidor.conversa.zerar()
     return TestClient(servidor.app)
 
 
@@ -21,15 +21,15 @@ def _eventos(resposta) -> list[dict]:
 
 
 def _cerebro_falso(monkeypatch, recusada=False, erro=None):
-    def falso(mensagens, sistema="", esforco="low", cliente=None):
+    def falso(mensagens, sistema="", esforco="low", ferramentas=None, executar=None, cliente=None):
         if erro:
             raise erro
         yield "Oi, "
         yield "Pedro!"
+        conteudo = [{"type": "thinking", "thinking": "", "signature": "x"}, {"type": "text", "text": "Oi, Pedro!"}]
         yield cerebro.Resposta(cerebro.RECUSA if recusada else "Oi, Pedro!", "claude-sonnet-5-5",
-                               100, 10, 0.0003, recusada=recusada,
-                               conteudo=[{"type": "thinking", "thinking": "", "signature": "x"},
-                                         {"type": "text", "text": "Oi, Pedro!"}])
+                               100, 10, 0.0003, recusada=recusada, conteudo=conteudo,
+                               novas=[{"role": "assistant", "content": conteudo}])
     monkeypatch.setattr(cerebro, "pensar_aos_poucos", falso)
 
 
@@ -53,7 +53,7 @@ def test_conversa_em_pedacos_com_custo(cliente, monkeypatch):
     fim = eventos[-1]
     assert fim["tipo"] == "fim" and fim["custo"] == pytest.approx(0.0003)
     # o histórico guarda a resposta inteira, com o bloco de pensamento, para o próximo pedido
-    assert servidor.conversa.mensagens[0] == {"role": "user", "content": "oi"}
+    assert servidor.conversa.mensagens[0]["content"][-1] == {"type": "text", "text": "oi"}
     assert servidor.conversa.mensagens[1]["content"][0]["type"] == "thinking"
 
 

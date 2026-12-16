@@ -1,5 +1,5 @@
 """Cérebro da Lid: uma interface única, pensar(), para poder trocar de provedor depois."""
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
 from dataclasses import dataclass, field
 
 import anthropic
@@ -32,6 +32,15 @@ class Resposta:
     recusada: bool = False
     # blocos da resposta como a API devolveu, para guardar no histórico da conversa
     conteudo: list[dict] = field(default_factory=list)
+    # mensagens que esta resposta acrescenta depois da pergunta (idas e vindas com ferramentas
+    # e a resposta final), prontas para o histórico
+    novas: list[dict] = field(default_factory=list)
+
+
+@dataclass
+class Acao:
+    """Uma ferramenta que a Lid usou, para mostrar na tela."""
+    texto: str
 
 
 def custo(modelo: str, tokens_entrada: int, tokens_saida: int,
@@ -75,7 +84,7 @@ def _cliente() -> anthropic.Anthropic:
     return anthropic.Anthropic(api_key=cofre.ler(), max_retries=3)
 
 
-def _parametros(mensagens: list[dict], sistema: str, esforco: str) -> dict:
+def _parametros(mensagens: list[dict], sistema: str, esforco: str, ferramentas: list[dict] | None = None) -> dict:
     return dict(
         model=MODELO,
         max_tokens=16000,
@@ -87,6 +96,7 @@ def _parametros(mensagens: list[dict], sistema: str, esforco: str) -> dict:
         # se o modelo recusar por segurança, a API tenta de novo num modelo reserva
         betas=["server-side-fallback-2026-07-01"],
         fallbacks="default",
+        tools=ferramentas or anthropic.omit,
     )
 
 
@@ -105,14 +115,53 @@ def pensar(mensagens: list[dict], sistema: str = "", esforco: str = "low",
     return _montar(cliente.beta.messages.create(**_parametros(mensagens, sistema, esforco)))
 
 
+Executor = Callable[[str, dict], tuple[str, str]]
+MAX_RODADAS = 5
+
+
 def pensar_aos_poucos(mensagens: list[dict], sistema: str = "", esforco: str = "low",
-                      cliente: anthropic.Anthropic | None = None) -> Iterator[str | Resposta]:
+                      ferramentas: list[dict] | None = None, executar: Executor | None = None,
+                      cliente: anthropic.Anthropic | None = None) -> Iterator[str | Acao | Resposta]:
     """Igual a pensar(), mas entrega o texto em pedaços enquanto a resposta é escrita.
 
-    Os itens são str (um pedaço de texto) e, por último, a Resposta completa.
+    Os itens são str (um pedaço de texto), Acao (uma ferramenta que foi usada) e, por
+    último, a Resposta completa. executar(nome, entrada) roda a ferramenta e devolve
+    (resultado para o modelo, frase para mostrar ao Pedro).
     """
     cliente = cliente or _cliente()
-    with cliente.beta.messages.stream(**_parametros(mensagens, sistema, esforco)) as fluxo:
-        yield from fluxo.text_stream
-        final = fluxo.get_final_message()
-    yield _montar(final)
+    conversa = list(mensagens)
+    novas: list[dict] = []
+    entrada_total = saida_total = 0
+    gasto_total = 0.0
+    textos: list[str] = []
+    for _ in range(MAX_RODADAS):
+        with cliente.beta.messages.stream(**_parametros(conversa, sistema, esforco, ferramentas)) as fluxo:
+            yield from fluxo.text_stream
+            final = fluxo.get_final_message()
+        resposta = _montar(final)
+        entrada_total += resposta.tokens_entrada
+        saida_total += resposta.tokens_saida
+        gasto_total += resposta.custo_usd
+        if resposta.texto and not resposta.recusada:
+            textos.append(resposta.texto)
+        turno = {"role": "assistant", "content": para_historico(resposta.conteudo)}
+        usos = [b for b in final.content if b.type == "tool_use"]
+        if final.stop_reason != "tool_use" or not usos or executar is None:
+            break
+        resultados = []
+        for uso in usos:
+            resultado, frase = executar(uso.name, uso.input if isinstance(uso.input, dict) else {})
+            yield Acao(frase)
+            resultados.append({"type": "tool_result", "tool_use_id": uso.id, "content": resultado})
+        novas += [turno, {"role": "user", "content": resultados}]
+        conversa += novas[-2:]
+    else:
+        # a Lid ficou usando ferramentas sem parar: encerra com um aviso, sem guardar a rodada
+        yield Resposta("Me enrolei usando a memória. Pode repetir o pedido?", final.model,
+                       entrada_total, saida_total, gasto_total, recusada=True)
+        return
+    resposta.tokens_entrada, resposta.tokens_saida, resposta.custo_usd = entrada_total, saida_total, gasto_total
+    if not resposta.recusada:
+        resposta.texto = "\n".join(textos)
+    resposta.novas = novas + [turno]
+    yield resposta
