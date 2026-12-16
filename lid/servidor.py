@@ -4,10 +4,12 @@ Só atende o próprio computador (127.0.0.1) e só responde a quem tem o token c
 a cada vez que o servidor abre. O token vai no endereço que o iniciar.bat abre.
 """
 import json
+import os
 import queue
 import re
 import secrets
 import socket
+import sys
 import threading
 import time
 import webbrowser
@@ -304,6 +306,18 @@ def _porta_livre() -> bool:
         return s.connect_ex((ENDERECO, PORTA)) != 0
 
 
+def _abrir_navegador(url: str) -> None:
+    """No Windows, abre no Edge: é o navegador que entende fala e tem as vozes mais bonitas.
+    Se não der, usa o navegador padrão."""
+    if sys.platform == "win32":
+        try:
+            os.startfile("microsoft-edge:" + url)       # noqa: S606 - endereço local da própria Lid
+            return
+        except OSError:
+            pass
+    webbrowser.open(url)
+
+
 def iniciar(abrir_navegador: bool = True) -> int:
     try:
         cofre.ler()
@@ -315,10 +329,10 @@ def iniciar(abrir_navegador: bool = True) -> int:
         print("feche a outra janela preta e abra o iniciar.bat de novo.")
         return 1
     url = f"http://{ENDERECO}:{PORTA}/?t={TOKEN}"
-    print("A Lid está no ar! O navegador vai abrir sozinho.")
-    print(f"Se não abrir, copie este endereço no navegador: {url}")
+    print("A Lid está no ar! O Microsoft Edge vai abrir sozinho.")
+    print(f"Se não abrir, copie este endereço no Edge ou no Chrome: {url}")
     print("Para desligar a Lid, feche esta janela.")
     if abrir_navegador:
-        threading.Timer(1.0, webbrowser.open, args=[url]).start()
+        threading.Timer(1.0, _abrir_navegador, args=[url]).start()
     uvicorn.run(app, host=ENDERECO, port=PORTA, log_level="warning")
     return 0

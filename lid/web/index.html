@@ -344,6 +344,8 @@
   const avisoVoz = document.getElementById("voz-aviso");
   let ouvindo = null;
   let ouvirAoTerminar = false;
+  let pararamDeOuvir = false;
+  const USE_O_EDGE = "Abra a Lid no Microsoft Edge: na janela preta, copie o endereço que começa com http://127.0.0.1 e cole no Edge.";
 
   function lerAjuste(nome, padrao) {
     try { const v = localStorage.getItem("lid-voz-" + nome); return v === null ? padrao : JSON.parse(v); } catch (e) { return padrao; }
@@ -443,19 +445,32 @@
       }
       entrada.value = (final || parcial).trim();
     };
+    let ouviuAlgo = false;
+    let deuErro = false;
+    r.onspeechstart = () => { ouviuAlgo = true; };
     r.onerror = (ev) => {
-      if (ev.error === "not-allowed" || ev.error === "service-not-allowed") {
-        mostrarErro("O navegador não deixou usar o microfone. Clique no cadeado ao lado do endereço e permita o microfone.");
-        caixaConversa.checked = false;
-      } else if (ev.error === "network") {
-        mostrarErro("Para entender a fala, o navegador precisa de internet. Confira a conexão.");
-      }
+      deuErro = true;
+      caixaConversa.checked = false;          // não fica abrindo o microfone em loop se algo está errado
+      const dicas = {
+        "not-allowed": "O navegador não deixou usar o microfone. Clique no cadeado ao lado do endereço → Microfone → Permitir. No Windows, confira também: Configurações → Privacidade e segurança → Microfone → deixar os aplicativos da área de trabalho usarem o microfone.",
+        "service-not-allowed": "Este navegador não oferece o serviço de entender a fala. " + USE_O_EDGE,
+        "network": "Não consegui falar com o serviço que entende a fala. Se a internet está ok, este navegador pode não ter esse serviço. " + USE_O_EDGE,
+        "audio-capture": "Não achei nenhum microfone funcionando. Confira se ele está conectado e escolhido como padrão no Windows (Configurações → Sistema → Som → Entrada).",
+        "language-not-supported": "Este navegador não entende português falado. " + USE_O_EDGE,
+      };
+      if (ev.error === "no-speech") mostrarErro("Não ouvi nada. Confira se o microfone certo está escolhido no Windows (Configurações → Sistema → Som → Entrada) e fale um pouco mais perto.");
+      else if (ev.error !== "aborted") mostrarErro(dicas[ev.error] || ("O microfone deu um erro (" + ev.error + "). " + USE_O_EDGE));
     };
     r.onend = () => {
       ouvindo = null;
       botaoMic.classList.remove("ouvindo");
       botaoMic.textContent = "🎤";
       const texto = entrada.value.trim();
+      if (!final.trim() && !deuErro && !ouviuAlgo && !pararamDeOuvir) {
+        // alguns navegadores (Opera, Brave…) fingem que ouvem mas não têm o serviço de fala
+        mostrarErro("Não entendi nada do que você disse. Se isso acontece sempre, " + USE_O_EDGE.toLowerCase());
+      }
+      pararamDeOuvir = false;
       if (final.trim() && texto && !enviar.disabled) {
         entrada.value = "";
         mandar(texto);
@@ -466,7 +481,7 @@
     botaoMic.textContent = "⏺";
     try { r.start(); } catch (e) { ouvindo = null; botaoMic.classList.remove("ouvindo"); botaoMic.textContent = "🎤"; }
   }
-  function pararDeOuvir() { if (ouvindo) { ouvindo.abort(); } }
+  function pararDeOuvir() { if (ouvindo) { pararamDeOuvir = true; ouvindo.abort(); } }
   function alternarMicrofone() { if (ouvindo) ouvindo.stop(); else comecarAOuvir(); }
   botaoMic.addEventListener("click", alternarMicrofone);
   if (!Reconhecimento) botaoMic.title = "Para falar, abra a Lid no Microsoft Edge ou no Google Chrome";
