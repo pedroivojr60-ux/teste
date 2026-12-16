@@ -159,11 +159,12 @@ REGISTRO: list[Ferramenta] = [
         "que precisa de cliques (ex.: desenhar no Paint, mexer num programa, preencher algo numa janela). "
         "Descreva a tarefa inteira, clara e completa, em 'tarefa'. O Pedro aprova UMA vez por tarefa. "
         "Use só quando as outras ferramentas não resolvem. Nunca para senhas, logins, pagamentos ou "
-        "códigos de verificação.",
+        "códigos de verificação. Para desenhos, descreva com riqueza: estilo, cores, formas e detalhes.",
         _esquema({"tarefa": _texto("A tarefa completa, ex.: 'Abrir o Paint e desenhar uma casa com telhado "
                                    "vermelho, uma porta e duas janelas'.")}, ["tarefa"]),
         lambda tarefa: controle.executar_tarefa(tarefa),
-        lambda tarefa: (f"Usar o mouse e o teclado para: {tarefa}. Até {controle.MAX_PASSOS} rodadas ou "
+        lambda tarefa: (f"Usar o mouse e o teclado para: {tarefa}. Até "
+                        f"{controle.MAX_PASSOS_DESENHO if controle._e_desenho(tarefa) else controle.MAX_PASSOS} rodadas ou "
                         f"{controle.TEMPO_MAXIMO // 60} minutos. Freio: Esc ou mouse num canto da tela"),
         validar=lambda tarefa: controle.disponivel(), mexe_no_pc=True),
 ]

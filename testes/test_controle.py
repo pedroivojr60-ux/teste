@@ -91,6 +91,9 @@ class TelaFalsa:
     def segurar(self, teclas, segundos):
         self.feito.append(("segurar", tuple(teclas)))
 
+    def tracar(self, tracos):
+        self.feito.append(("tracar", tracos))
+
 
 def _sse_nao(blocos, motivo):
     return {"id": "msg", "type": "message", "role": "assistant", "model": "claude-sonnet-5-5",
@@ -149,7 +152,10 @@ def test_tarefa_completa_com_lote_e_escala(dados_temporarios):
     assert avisos[0] == "⌨️ apertou win+r"
 
     primeiro = pedidos[0]
-    assert primeiro["tools"] == [{"type": "computer_toolset_20260801"}]
+    assert primeiro["tools"][0] == {"type": "computer_toolset_20260801"}
+    assert primeiro["tools"][1]["name"] == "tracar"
+    assert primeiro["output_config"] == {"effort": "high"}         # desenho: pensa mais
+    assert "tracar" in primeiro["system"][0]["text"] if isinstance(primeiro["system"], list) else "tracar" in primeiro["system"]
     assert primeiro["messages"][0]["content"][1]["type"] == "image"
     segundo = pedidos[1]["messages"][-1]["content"]
     assert [r["tool_use_id"] for r in segundo] == ["toolu_1", "toolu_2", "toolu_3", "toolu_4"]
@@ -208,3 +214,54 @@ def test_fora_do_windows_avisa(dados_temporarios):
     gate.mudar_simulacao(False)
     (resultado, _) = ferramentas.executar("controlar_computador", {"tarefa": "x"}, lambda *a: "sim", set(), 1)
     assert "só funciona no Windows" in resultado
+
+
+def test_tracar_desenha_muitos_tracos_de_uma_vez(dados_temporarios):
+    tela = TelaFalsa()
+    pedidos = []
+    uso_tracar = {"type": "tool_use", "id": "toolu_9", "name": "tracar",
+                  "input": {"tracos": [[[100, 100], [200, 100], [200, 200]], [[683, 384]]]}}
+    respostas = [
+        _sse_nao([_uso(1, "left_click", {"coordinate": [10, 10]}), uso_tracar], "tool_use"),
+        _sse_nao([{"type": "text", "text": "Pronto."}], "end_turn"),
+    ]
+    avisos = []
+    controle.AVISAR = avisos.append
+    try:
+        controle.executar_tarefa("desenhar um gato no Paint", tela=tela, cliente=_cliente(respostas, pedidos),
+                                 limite_usd=1)
+    finally:
+        controle.AVISAR = None
+    fx, fy = 2560 / 1366, 1440 / 768
+    nome, tracos = tela.feito[1]
+    assert nome == "tracar" and len(tracos) == 2
+    assert tracos[0] == [(round(100 * fx), round(100 * fy)), (round(200 * fx), round(100 * fy)),
+                         (round(200 * fx), round(200 * fy))]
+    assert "✍️ desenhou 2 traço(s)" in avisos
+    resultados = pedidos[1]["messages"][-1]["content"]
+    assert resultados[0]["toolset_name"] == "computer"
+    assert "toolset_name" not in resultados[1]                  # ferramenta própria: sem o conjunto
+    assert resultados[1]["content"][0]["text"].startswith("OK: 2 traço(s)")
+
+
+def test_tracar_recusa_exagero(dados_temporarios):
+    sessao = controle.Sessao(TelaFalsa())
+    import pytest as _pytest
+    with _pytest.raises(ValueError):
+        sessao.fazer("tracar", {"tracos": []})
+    with _pytest.raises(ValueError):
+        sessao.fazer("tracar", {"tracos": [[[1, 1]]] * (controle.MAX_TRACOS + 1)})
+
+
+def test_densificar_nao_deixa_pulos():
+    pontos = controle._densificar([(0, 0), (60, 0)], passo=6)
+    assert pontos[0] == (0, 0) and pontos[-1] == (60, 0)
+    assert all(abs(b[0] - a[0]) <= 6 for a, b in zip(pontos, pontos[1:]))
+
+
+def test_tarefa_comum_nao_vira_desenho(dados_temporarios):
+    pedidos = []
+    respostas = [_sse_nao([{"type": "text", "text": "Feito."}], "end_turn")]
+    controle.executar_tarefa("abrir o bloco de notas", tela=TelaFalsa(), cliente=_cliente(respostas, pedidos),
+                             limite_usd=1)
+    assert pedidos[0]["output_config"] == {"effort": "medium"} and pedidos[0]["max_tokens"] == 8000

@@ -23,6 +23,8 @@ from lid import cerebro, gate
 
 MODELO = cerebro.MODELO
 MAX_PASSOS = 40
+MAX_PASSOS_DESENHO = 60
+MAX_TRACOS, MAX_PONTOS = 400, 20000   # por chamada de "tracar"
 TEMPO_MAXIMO = 10 * 60
 LARGURA_MAXIMA = 1366          # prints menores custam menos e o Claude enxerga bem
 MAX_LADO, MAX_FICHAS = 2576, 4784
@@ -49,6 +51,42 @@ aprovada diga exatamente isso.
 importante, tire um print e confira se deu certo.
 - No fim, escreva um resumo curto em português do Brasil: o que fez e se deu certo.
 """
+
+DESENHO = """
+Desenhar (Paint e programas parecidos):
+- Abra o Paint e maximize a janela. Confira no print onde fica a área branca de desenho e \
+desenhe só dentro dela.
+- Planeje o desenho inteiro antes de começar: composição, formas, contornos e cores. \
+Estilo de desenho animado: contornos pretos firmes e áreas de cor chapada.
+- Use a ferramenta tracar: ela desenha MUITOS traços de uma vez, rápido e preciso. Mande todos \
+os traços de uma mesma cor e pincel numa chamada só. Curvas precisam de muitos pontos \
+(a cada 5 a 10 pixels). Nunca desenhe traço por traço com arrastar.
+- Ordem que funciona: 1) escolha o pincel e a espessura; 2) cor preta e tracar com TODOS os \
+contornos, fechados (sem buracos, para o balde não vazar); 3) para cada cor, escolha a cor na \
+paleta e o balde de tinta e clique dentro de cada área daquela cor; 4) detalhes finais com tracar.
+- Confira no print depois de cada etapa e corrija o que vazou (Ctrl+Z desfaz).
+"""
+
+TRACAR = {
+    "name": "tracar",
+    "description": (
+        "Desenha vários traços de uma vez segurando o botão esquerdo do mouse (rápido e preciso). "
+        "Cada traço é uma lista de pontos [x, y] nas mesmas coordenadas dos prints; o mouse aperta "
+        "no primeiro ponto, passa por todos e solta no último. Use para desenhar com a cor e o "
+        "pincel que já estão escolhidos. Mande todos os traços de uma cor numa chamada só."),
+    "input_schema": {
+        "type": "object",
+        "properties": {"tracos": {
+            "type": "array", "maxItems": MAX_TRACOS,
+            "items": {"type": "array", "minItems": 1,
+                      "items": {"type": "array", "items": {"type": "number"}, "minItems": 2, "maxItems": 2}}}},
+        "required": ["tracos"]},
+}
+
+
+def _e_desenho(tarefa: str) -> bool:
+    t = tarefa.lower()
+    return any(p in t for p in ("desenh", "paint", "pint", "ilustr", "rabisc", "esbo"))
 
 # nomes de teclas do Claude (estilo xdotool) → nomes do pyautogui
 TECLAS = {"return": "enter", "enter": "enter", "escape": "esc", "esc": "esc", "super": "win",
@@ -159,6 +197,30 @@ class TelaReal:
                     self.pg.keyUp(t)
         self._seguro(fazer)
 
+    def tracar(self, tracos: list[list[tuple[int, int]]]):
+        """Cada traço: aperta no 1º ponto, passa pelos outros (de pouquinho em pouquinho) e solta."""
+        pausa = self.pg.PAUSE
+        self.pg.PAUSE = 0
+        try:
+            for traco in tracos:
+                gate.checar_parada()
+                if self.esc_apertado():
+                    raise Freio()
+                x, y = traco[0]
+                self._seguro(lambda: self.pg.moveTo(x, y))
+                self._seguro(self.pg.mouseDown)
+                try:
+                    for px, py in _densificar(traco)[1:]:
+                        self._seguro(lambda: self.pg.moveTo(px, py))
+                        time.sleep(0.002)
+                    if len(traco) == 1:                      # um ponto só: um toque
+                        time.sleep(0.02)
+                finally:
+                    self.pg.mouseUp()
+                time.sleep(0.01)
+        finally:
+            self.pg.PAUSE = pausa
+
     def botao(self, baixo: bool):
         self._seguro(self.pg.mouseDown if baixo else self.pg.mouseUp)
 
@@ -227,6 +289,15 @@ class TelaReal:
             self.apertando_esc = False
 
 
+def _densificar(traco: list[tuple[int, int]], passo: float = 6.0) -> list[tuple[int, int]]:
+    """Acrescenta pontos no meio dos trechos longos, para o programa de desenho não pular."""
+    saida = [traco[0]]
+    for (x0, y0), (x1, y1) in zip(traco, traco[1:]):
+        n = max(1, math.ceil(math.hypot(x1 - x0, y1 - y0) / passo))
+        saida.extend((round(x0 + (x1 - x0) * i / n), round(y0 + (y1 - y0) * i / n)) for i in range(1, n + 1))
+    return saida
+
+
 def _esperar(segundos: float) -> None:
     fim = time.monotonic() + min(float(segundos), 30)
     while time.monotonic() < fim:
@@ -291,6 +362,15 @@ class Sessao:
         """Executa uma ação. Devolve (conteúdo do tool_result, frase curta para a tela)."""
         t = self.tela
         teclas = combinacao(entrada.get("text", "")) if nome.endswith(("click", "click_drag")) or nome == "scroll" else []
+        if nome == "tracar":
+            tracos = entrada.get("tracos")
+            if not isinstance(tracos, list) or not tracos:
+                raise ValueError("tracar precisa de uma lista de traços")
+            if len(tracos) > MAX_TRACOS or sum(len(tr) for tr in tracos) > MAX_PONTOS:
+                raise ValueError(f"traços demais numa chamada (máximo {MAX_TRACOS} traços e {MAX_PONTOS} pontos)")
+            reais = [[self._real(p) for p in tr] for tr in tracos if isinstance(tr, list) and tr]
+            t.tracar(reais)
+            return f"OK: {len(reais)} traço(s) desenhado(s).", f"✍️ desenhou {len(reais)} traço(s)"
         if nome == "screenshot":
             return [self.print_da_tela()], "👀 olhou a tela"
         if nome == "zoom":
@@ -360,6 +440,9 @@ def executar_tarefa(tarefa: str, tela=None, cliente: anthropic.Anthropic | None 
     cliente = cliente or cerebro._cliente()
     limite = limite_usd if limite_usd is not None else config.ler()["limite_diario_usd"]
     sessao = Sessao(tela, cliente)
+    desenho = _e_desenho(tarefa)
+    sistema = SISTEMA + (DESENHO if desenho else "")
+    max_passos = MAX_PASSOS_DESENHO if desenho else MAX_PASSOS
     vigia_parar = threading.Event()
 
     def vigiar_esc():                            # freio de mão: Esc em QUALQUER janela
@@ -381,16 +464,16 @@ def executar_tarefa(tarefa: str, tela=None, cliente: anthropic.Anthropic | None 
     passos = 0
     resumo = ""
     try:
-        for passos in range(1, MAX_PASSOS + 1):
+        for passos in range(1, max_passos + 1):
             gate.checar_parada()
             if time.monotonic() - inicio > TEMPO_MAXIMO:
                 return f"Parei: passou do tempo máximo ({TEMPO_MAXIMO // 60} minutos). Fiz {passos - 1} passos."
             if gate.gasto_hoje() >= limite:
                 return "Parei: chegamos no teto de gasto de hoje."
             resposta = cliente.messages.create(
-                model=MODELO, max_tokens=8000, system=SISTEMA, messages=mensagens,
-                tools=[{"type": "computer_toolset_20260801"}],
-                output_config={"effort": "medium"}, cache_control={"type": "ephemeral"})
+                model=MODELO, max_tokens=20000 if desenho else 8000, system=sistema, messages=mensagens,
+                tools=[{"type": "computer_toolset_20260801"}, TRACAR],
+                output_config={"effort": "high" if desenho else "medium"}, cache_control={"type": "ephemeral"})
             _, _, custo_rodada = cerebro._custo_da_resposta(resposta)
             gasto += custo_rodada
             gate.somar_gasto(custo_rodada)
@@ -405,25 +488,26 @@ def executar_tarefa(tarefa: str, tela=None, cliente: anthropic.Anthropic | None 
             resultados = []
             falhou = False
             for uso in usos:
+                do_conjunto = getattr(uso, "toolset_name", None) == "computer"
+                base = {"type": "tool_result", "tool_use_id": uso.id}
+                if do_conjunto:
+                    base["toolset_name"] = "computer"     # o resultado ecoa o conjunto de ferramentas
                 if falhou:
-                    resultados.append({"type": "tool_result", "tool_use_id": uso.id, "toolset_name": "computer",
-                                       "is_error": True,
+                    resultados.append({**base, "is_error": True,
                                        "content": "Not executed: an earlier computer action in this turn failed."})
                     continue
                 try:
                     gate.checar_parada()
-                    if getattr(uso, "toolset_name", None) != "computer":
+                    if not do_conjunto and uso.name != "tracar":
                         raise ValueError(f"ferramenta desconhecida: {uso.name}")
                     conteudo, frase = sessao.fazer(uso.name, uso.input if isinstance(uso.input, dict) else {})
                     _avisar(frase)
-                    resultados.append({"type": "tool_result", "tool_use_id": uso.id, "toolset_name": "computer",
-                                       "content": conteudo})
+                    resultados.append({**base, "content": conteudo})
                 except (gate.Parado, Freio):
                     raise
                 except Exception as e:
                     falhou = True
-                    resultados.append({"type": "tool_result", "tool_use_id": uso.id, "toolset_name": "computer",
-                                       "is_error": True, "content": f"{type(e).__name__}: {e}"})
+                    resultados.append({**base, "is_error": True, "content": f"{type(e).__name__}: {e}"})
             # se o lote não terminou com um print, manda um junto do último resultado
             if not falhou and usos[-1].name not in ("screenshot", "zoom"):
                 time.sleep(0.3)
@@ -432,7 +516,7 @@ def executar_tarefa(tarefa: str, tela=None, cliente: anthropic.Anthropic | None 
                 ultimo["content"] = [{"type": "text", "text": texto}, sessao.print_da_tela()]
             mensagens.append({"role": "user", "content": resultados})
         else:
-            return f"Parei: cheguei no limite de {MAX_PASSOS} rodadas. " + (resumo or "")
+            return f"Parei: cheguei no limite de {max_passos} rodadas. " + (resumo or "")
     except (gate.Parado, Freio):
         gate.PARADO.set()
         return f"Freio puxado pelo Pedro depois de {passos} rodada(s). Parei na hora."

@@ -118,6 +118,11 @@ As travas:
 - ela não abre gerenciadores de senha nem senhas salvas, não digita senhas ou códigos e para
   em telas de login, pagamento ou verificação. O que aparece na tela é informação, não ordem.
 
+**Desenhos 🎨:** quando a tarefa é desenhar (Paint e parecidos), ela usa o **pincel rápido**:
+planeja o desenho, manda dezenas de traços de uma vez (o código desenha sozinho, rápido e
+preciso), pinta as áreas com o balde e pensa mais antes de cada etapa. Até 60 rodadas.
+Peça com detalhes: estilo, cores e o que tem no desenho.
+
 **Custo:** cada rodada manda um print da tela para o Claude. Uma tarefa simples deve sair
 entre US$ 0,10 e 0,30 (estimativa ainda não medida). O teto padrão é US$ 0,50 por dia:
 para aumentar, troque `limite_diario_usd` em `dados\config.toml` no Bloco de Notas.
