@@ -1,6 +1,6 @@
 # Lid · assistente pessoal do Pedro
 
-Fase atual: **4 · Mãos que agem**.
+Fase atual: **5 · Voz**.
 
 ## Abrir a Lid
 Dê dois cliques em **`iniciar.bat`**, dentro de `C:\Lid`.
@@ -15,6 +15,22 @@ Na página:
 - **Registro** mostra tudo o que a Lid fez em cada dia, o gasto do dia e as pastas que ela pode ler;
 - enquanto ela responde, o botão vira **Parar ✋** (ou aperte **Esc**): ela para na hora;
 - Enter envia, Shift+Enter pula linha.
+
+## Falar com a Lid 🎤
+- Aperte **🎤** (ao lado do Enviar) ou **Ctrl+Espaço** e fale. Quando você parar de falar,
+  a mensagem vai sozinha. O botão fica **vermelho** enquanto o microfone está ligado.
+- No botão **🔊 Voz** (no topo) você liga:
+  - **Ler as respostas em voz alta**;
+  - **Modo conversa**: depois que a Lid responde, o microfone abre de novo sozinho, e dá para
+    conversar sem tocar no teclado;
+  - e escolhe a voz e a velocidade. No **Microsoft Edge**, as vozes "Natural" (como a Francisca)
+    são bem mais bonitas.
+- **Parar ✋** ou **Esc** cala a Lid na hora.
+- Quando uma ação precisa de confirmação, ela avisa falando, mas o **Sim** continua sendo
+  um clique na tela, de propósito: assim nem a própria voz dela nem um áudio de vídeo confirmam por você.
+- A voz é **grátis** (do Windows/navegador). Para entender a sua fala, o navegador manda o áudio
+  para a Microsoft (no Edge) ou o Google (no Chrome). Funciona no **Edge** e no **Chrome**; no Firefox não.
+- Na primeira vez, o navegador pergunta se pode usar o microfone: clique em **Permitir**.
 
 ## O que a Lid pode ver no seu computador (só olha, nunca mexe)
 - **"O que tem na minha pasta?"**: lista os arquivos da pasta liberada.
@@ -168,12 +184,12 @@ Lid: Oi, Pedro! ...
 (modelo claude-sonnet-5-5 · 40 tokens de entrada, 30 de saída · custo ≈ US$ 0.00038)
 ```
 
-## Teste do "abrir" (parte final da Fase 4)
-- [ ] peça "abre a pasta Documentos": aparece o cartão, você clica **Sim** e o Explorador abre
-- [ ] peça para abrir uma foto ou um PDF seu: ele abre no programa de sempre
-- [ ] peça "abre o Spotify" (ou outro programa seu), clique **"Sim, e não pergunte de novo…"**, feche o programa e peça de novo: abre sem perguntar
-- [ ] peça "abre a calculadora": como é outro programa, ela pergunta de novo
-- [ ] peça "abre o PowerShell": ela recusa e explica por quê
+## Portão da Fase 5
+- [ ] abra o **🔊 Voz**, escolha uma voz em português e clique **Ouvir um teste**
+- [ ] ligue **Ler as respostas em voz alta**, aperte 🎤 e diga "qual é o meu café favorito?": ela entende e responde falando
+- [ ] enquanto ela fala, aperte **Esc**: ela cala na hora
+- [ ] ligue o **Modo conversa** e converse 3 vezes seguidas sem tocar no teclado
+- [ ] diga "abre a pasta Documentos": ela avisa por voz que precisa de confirmação, você clica **Sim** e a pasta abre
 
 ## Comandos
 | Comando | O que faz |
@@ -196,4 +212,6 @@ Lid: Oi, Pedro! ...
 | `Não consegui falar com a Lid` (na página) | a janela preta foi fechada: abra o `iniciar.bat` |
 | `Chegamos no teto de gasto de hoje` | é o limite diário: ela volta amanhã, ou aumente `limite_diario_usd` no `config.toml` |
 | `O arquivo ... config.toml tem um erro` | confira as aspas simples e os colchetes em `pastas = ['...']` |
+| `O navegador não deixou usar o microfone` | clique no cadeado ao lado do endereço → Microfone → Permitir |
+| `Este navegador não entende fala` | abra a Lid no Edge ou no Chrome (copie o endereço da janela preta) |
 | a janela preta abre e fecha | abra o PowerShell, rode `cd C:\Lid` e `uv run python -m lid servidor` e me mande o erro |

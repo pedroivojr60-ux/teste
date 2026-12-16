@@ -73,6 +73,12 @@
   }
   form button { background: var(--destaque); color: var(--destaque-texto); border: none; padding: 0 18px; }
   form button.parar { background: var(--erro); color: var(--cartao); }
+  form button.mic { background: var(--cartao); color: var(--texto); border: 1px solid var(--borda); padding: 0 14px; }
+  form button.mic.ouvindo { background: var(--erro); color: var(--cartao); border-color: var(--erro); }
+  #abrir-voz.ligada { border-color: var(--destaque); color: var(--destaque); }
+  dialog label.opcao { display: flex; gap: 8px; align-items: flex-start; margin: 8px 0; }
+  dialog select { font: inherit; padding: 4px 8px; border-radius: 8px; border: 1px solid var(--borda);
+    background: var(--fundo); color: var(--texto); max-width: 100%; }
   .confirmar { display: block; margin: 8px 0; padding: 10px 12px; border-radius: 10px;
     border: 1px solid var(--borda); background: var(--fundo); white-space: normal; }
   .confirmar.R { border-color: var(--erro); }
@@ -91,6 +97,7 @@
   <button id="nova" type="button">Nova conversa</button>
   <button id="abrir-memoria" type="button">Memória</button>
   <button id="abrir-registro" type="button">Registro</button>
+  <button id="abrir-voz" type="button" title="Falar com a Lid e ouvir as respostas">🔊 Voz</button>
   <button id="simulacao" type="button" title="No modo simulação, a Lid só diz o que faria nos seus arquivos">🧪 Simulação…</button>
   <span class="gasto" id="gasto">Gasto desta conversa: US$ 0,0000</span>
 </header>
@@ -124,9 +131,26 @@
   <div id="lista-quarentena"></div>
   <p class="dica" style="margin-top:12px">Pastas que a Lid pode usar: <span id="pastas"></span><br>Para mudar, edite <span id="arquivo-config"></span> e abra a Lid de novo.</p>
 </dialog>
+<dialog id="voz">
+  <div class="linha"><h2>Voz</h2><button id="fechar-voz" type="button" style="margin-left:auto">Fechar</button></div>
+  <p class="dica">Aperte 🎤 (ou Ctrl+Espaço) e fale. Quando você parar de falar, a mensagem vai sozinha.</p>
+  <label class="opcao"><input type="checkbox" id="voz-ler"> <span>Ler as respostas da Lid em voz alta</span></label>
+  <label class="opcao"><input type="checkbox" id="voz-conversa"> <span>Modo conversa: depois que a Lid responde, o microfone abre de novo sozinho</span></label>
+  <h3>Qual voz</h3>
+  <div class="linha">
+    <select id="voz-escolha"></select>
+    <label>Velocidade <input type="range" id="voz-velocidade" min="0.7" max="1.5" step="0.05" value="1.05"></label>
+    <button id="voz-testar" type="button">Ouvir um teste</button>
+  </div>
+  <p class="dica" id="voz-aviso"></p>
+  <p class="dica">Privacidade: a voz da Lid é do próprio Windows/navegador e não custa nada. Para entender a sua fala,
+    o navegador (Edge ou Chrome) manda o áudio para a Microsoft ou o Google transformarem em texto.
+    O microfone só fica ligado enquanto o botão 🎤 está vermelho.</p>
+</dialog>
 <form id="form">
   <div class="caixa">
     <textarea id="entrada" rows="1" placeholder="Escreva para a Lid… (Enter envia, Shift+Enter pula linha)" autofocus></textarea>
+    <button id="mic" type="button" class="mic" title="Falar (Ctrl+Espaço)" aria-label="Falar">🎤</button>
     <button id="enviar" type="submit">Enviar</button>
     <button id="parar" type="button" class="parar" hidden title="Atalho: tecla Esc">Parar ✋</button>
   </div>
@@ -169,6 +193,7 @@
   if (!token) mostrarErro("Abra a Lid pelo iniciar.bat: é ele que cria a senha de acesso desta página.");
 
   async function mandar(texto) {
+    pararDeFalar();
     bolha("minha", texto);
     const resposta = bolha("lid pensando", "");
     let corpo = resposta.querySelector(".corpo");
@@ -216,6 +241,7 @@
             corpo = resto;
           } else if (ev.tipo === "confirmar") {
             resposta.classList.remove("pensando");
+            avisarPorVoz("Preciso que você confirme na tela.");
             resposta.insertBefore(cartaoConfirmar(ev), corpo.nextSibling);
           } else if (ev.tipo === "confirmado") {
             const cartao = resposta.querySelector('[data-id="' + ev.id + '"]');
@@ -234,6 +260,7 @@
             info.textContent = (ev.parada ? "✋ Parado por você · " : "") + dolar(ev.custo, 4) + " · " + ev.modelo;
             resposta.appendChild(info);
             gasto.textContent = "Gasto desta conversa: " + dolar(ev.custo_total, 4);
+            if (!ev.parada) depoisDaResposta(ev.texto);
           } else if (ev.tipo === "erro") {
             terminou = true;
             if (!resposta.textContent) resposta.remove();
@@ -255,6 +282,7 @@
       enviar.hidden = false;
       botaoParar.hidden = true;
       entrada.focus();
+      if (ouvirAoTerminar) { ouvirAoTerminar = false; comecarAOuvir(); }
     }
   }
 
@@ -289,6 +317,9 @@
   }
 
   async function parar() {
+    ouvirAoTerminar = false;
+    pararDeFalar();
+    pararDeOuvir();
     if (botaoParar.hidden) return;
     botaoParar.disabled = true;
     try {
@@ -298,7 +329,153 @@
   botaoParar.addEventListener("click", parar);
   document.addEventListener("keydown", (ev) => {
     if (ev.key === "Escape" && !document.querySelector("dialog[open]")) parar();
+    if (ev.key === " " && ev.ctrlKey) { ev.preventDefault(); alternarMicrofone(); }
   });
+
+  // ---------- voz (grátis: reconhecimento e vozes do próprio navegador/Windows) ----------
+  // Tudo da voz fica aqui. Para trocar por uma voz paga no futuro, basta trocar falar() e o microfone.
+  const Reconhecimento = window.SpeechRecognition || window.webkitSpeechRecognition;
+  const sintese = window.speechSynthesis;
+  const botaoMic = document.getElementById("mic");
+  const caixaLer = document.getElementById("voz-ler");
+  const caixaConversa = document.getElementById("voz-conversa");
+  const escolhaVoz = document.getElementById("voz-escolha");
+  const velocidade = document.getElementById("voz-velocidade");
+  const avisoVoz = document.getElementById("voz-aviso");
+  let ouvindo = null;
+  let ouvirAoTerminar = false;
+
+  function lerAjuste(nome, padrao) {
+    try { const v = localStorage.getItem("lid-voz-" + nome); return v === null ? padrao : JSON.parse(v); } catch (e) { return padrao; }
+  }
+  function guardarAjuste(nome, valor) {
+    try { localStorage.setItem("lid-voz-" + nome, JSON.stringify(valor)); } catch (e) {}
+  }
+  caixaLer.checked = lerAjuste("ler", false);
+  caixaConversa.checked = lerAjuste("conversa", false);
+  velocidade.value = lerAjuste("velocidade", 1.05);
+  const marcarBotaoVoz = () => document.getElementById("abrir-voz").classList.toggle("ligada", caixaLer.checked || caixaConversa.checked);
+  marcarBotaoVoz();
+  caixaLer.addEventListener("change", () => { guardarAjuste("ler", caixaLer.checked); marcarBotaoVoz(); if (!caixaLer.checked) pararDeFalar(); });
+  caixaConversa.addEventListener("change", () => { guardarAjuste("conversa", caixaConversa.checked); marcarBotaoVoz(); });
+  velocidade.addEventListener("change", () => guardarAjuste("velocidade", Number(velocidade.value)));
+
+  function vozesEmPortugues() {
+    if (!sintese) return [];
+    const todas = sintese.getVoices().filter((v) => v.lang.toLowerCase().startsWith("pt"));
+    // as vozes "Natural"/"Online" do Edge soam bem melhor: vêm primeiro
+    const nota = (v) => (v.lang.toLowerCase() === "pt-br" ? 2 : 0) + (/natural|online|neural/i.test(v.name) ? 1 : 0);
+    return todas.sort((a, b) => nota(b) - nota(a));
+  }
+  function preencherVozes() {
+    const vozes = vozesEmPortugues();
+    const guardada = lerAjuste("nome", "");
+    escolhaVoz.textContent = "";
+    for (const v of vozes) {
+      const opcao = document.createElement("option");
+      opcao.value = v.name;
+      opcao.textContent = v.name + " (" + v.lang + ")";
+      if (v.name === guardada) opcao.selected = true;
+      escolhaVoz.appendChild(opcao);
+    }
+    avisoVoz.textContent = !sintese ? "Este navegador não tem voz. Use o Microsoft Edge ou o Google Chrome."
+      : vozes.length ? "" : "Não achei voz em português. No Windows: Configurações → Hora e idioma → Fala → Adicionar vozes → Português (Brasil).";
+  }
+  if (sintese) { preencherVozes(); sintese.addEventListener?.("voiceschanged", preencherVozes); }
+  escolhaVoz.addEventListener("change", () => guardarAjuste("nome", escolhaVoz.value));
+
+  function paraFalar(texto) {
+    return texto
+      .replace(/https?:\/\/\S+/g, "o link")
+      .replace(/[A-Za-z]:\\[^\s'"]+/g, (c) => c.split("\\").pop())   // caminho longo: só o nome
+      .replace(/\p{Extended_Pictographic}|\uFE0F/gu, "")
+      .replace(/[*_`#>|~]+/g, " ")
+      .replace(/\s+/g, " ")
+      .trim();
+  }
+
+  // fala em pedaços (frases): vozes online cortam textos longos
+  function falar(texto, depois) {
+    if (!sintese || !texto) { depois?.(); return; }
+    sintese.cancel();
+    const nome = escolhaVoz.value;
+    const voz = vozesEmPortugues().find((v) => v.name === nome) || vozesEmPortugues()[0];
+    const frases = paraFalar(texto).split(/(?<=[.!?…])\s+/).filter((f) => f.trim());
+    if (!frases.length) { depois?.(); return; }
+    frases.forEach((frase, i) => {
+      const u = new SpeechSynthesisUtterance(frase.trim());
+      if (voz) u.voice = voz;
+      u.lang = voz ? voz.lang : "pt-BR";
+      u.rate = Number(velocidade.value);
+      if (i === frases.length - 1) { u.onend = () => depois?.(); u.onerror = () => depois?.(); }
+      sintese.speak(u);
+    });
+  }
+  function pararDeFalar() { if (sintese) sintese.cancel(); }
+  function avisarPorVoz(texto) { if (caixaLer.checked) falar(texto); }
+
+  function depoisDaResposta(texto) {
+    const continuar = () => {
+      if (!caixaConversa.checked) return;
+      if (enviar.disabled) ouvirAoTerminar = true;   // a página ainda está fechando a resposta
+      else comecarAOuvir();
+    };
+    if (caixaLer.checked) falar(texto, continuar);
+    else continuar();
+  }
+
+  function comecarAOuvir() {
+    if (!Reconhecimento) {
+      mostrarErro("Este navegador não entende fala. Abra a Lid no Microsoft Edge ou no Google Chrome.");
+      return;
+    }
+    if (ouvindo || enviar.disabled) return;
+    pararDeFalar();
+    const r = new Reconhecimento();
+    r.lang = "pt-BR";
+    r.interimResults = true;
+    r.continuous = false;
+    let final = "";
+    r.onresult = (ev) => {
+      let parcial = "";
+      for (const res of ev.results) {
+        if (res.isFinal) final = res[0].transcript; else parcial += res[0].transcript;
+      }
+      entrada.value = (final || parcial).trim();
+    };
+    r.onerror = (ev) => {
+      if (ev.error === "not-allowed" || ev.error === "service-not-allowed") {
+        mostrarErro("O navegador não deixou usar o microfone. Clique no cadeado ao lado do endereço e permita o microfone.");
+        caixaConversa.checked = false;
+      } else if (ev.error === "network") {
+        mostrarErro("Para entender a fala, o navegador precisa de internet. Confira a conexão.");
+      }
+    };
+    r.onend = () => {
+      ouvindo = null;
+      botaoMic.classList.remove("ouvindo");
+      botaoMic.textContent = "🎤";
+      const texto = entrada.value.trim();
+      if (final.trim() && texto && !enviar.disabled) {
+        entrada.value = "";
+        mandar(texto);
+      }
+    };
+    ouvindo = r;
+    botaoMic.classList.add("ouvindo");
+    botaoMic.textContent = "⏺";
+    try { r.start(); } catch (e) { ouvindo = null; botaoMic.classList.remove("ouvindo"); botaoMic.textContent = "🎤"; }
+  }
+  function pararDeOuvir() { if (ouvindo) { ouvindo.abort(); } }
+  function alternarMicrofone() { if (ouvindo) ouvindo.stop(); else comecarAOuvir(); }
+  botaoMic.addEventListener("click", alternarMicrofone);
+  if (!Reconhecimento) botaoMic.title = "Para falar, abra a Lid no Microsoft Edge ou no Google Chrome";
+
+  const janelaVoz = document.getElementById("voz");
+  document.getElementById("abrir-voz").addEventListener("click", () => { preencherVozes(); janelaVoz.showModal(); });
+  document.getElementById("fechar-voz").addEventListener("click", () => janelaVoz.close());
+  document.getElementById("voz-testar").addEventListener("click", () =>
+    falar("Oi, Pedro! É assim que eu vou falar com você. Gostou? 😊"));
 
   document.getElementById("form").addEventListener("submit", (ev) => {
     ev.preventDefault();
