@@ -46,14 +46,16 @@
 
 **Pendente para a Fase 4:** ações amarelas e vermelhas de verdade (mover para a quarentena, criar arquivos), modo simulação e perfil separado do navegador.
 
-## Fase 4 · Mãos que agem (aguardando o portão)
+## Fase 4 · Mãos que agem (portão principal passou em dez/2026)
 **Pronto:** ferramentas que mexem em arquivos (`lid/acoes.py`), todas só dentro das pastas liberadas: criar pasta (A), criar nota `.txt`/`.md` (A), mover/renomear (A), mandar para a quarentena (R) e restaurar (A), mais ver a quarentena (V). Nunca sobrescreve; "apagar" é mover para `dados/quarentena` com a origem anotada; o resultado de cada ação é conferido depois (o arquivo existe mesmo? saiu mesmo do lugar?). Os caminhos são conferidos **antes** de perguntar ao Pedro, então ele só confirma o que dá para fazer, vendo o caminho real (e o tamanho, na quarentena). Modo simulação, começando ligado, com botão no topo da página. A pasta da própria Lid ficou bloqueada. Painel Registro com a lista da quarentena e o botão Restaurar.
 
 **Testado e funcionou (no computador da nuvem):** 67 testes automáticos (12 novos): simulação sem mexer em nada, criar e conferir conteúdo, nunca sobrescrever, só `.txt`/`.md`, renomear e mover para dentro, "não" não mexe, caminhos fora (origem, destino e `..`) recusados sem perguntar, pasta liberada inteira e pasta da Lid protegidas, quarentena pedindo toda vez (o "sempre" não vale), restaurar sem sobrescrever e sem aceitar caminho no código, Parar antes de agir. No navegador de teste: simulação, desligar com aviso, cartão vermelho só com Sim/Não, quarentena e Restaurar.
 
-**Ainda não testado:** no Windows de verdade e com o Claude de verdade. Isso é o portão.
+**Testado pelo Pedro no Windows:** o portão da Fase 4 com a pasta de usuário liberada ("deu certo").
 
 **Escolhas:** ficaram de fora, por enquanto, abrir programas, baixar arquivos, mexer no navegador e enviar mensagens (o perfil separado do navegador entra quando houver ação no navegador). A quarentena não se esvazia sozinha: só o Pedro apaga de verdade, pelo Explorador de Arquivos, na pasta `dados\quarentena`.
 
 **Ajuste pedido pelo Pedro (dez/2026):** em vez de só o Downloads, a Lid passa a usar a pasta de usuário inteira (`pastas = ['~']`, o novo padrão). Quem ainda tinha o arquivo padrão antigo, sem editar, é atualizado sozinho; um arquivo editado à mão não é tocado. Em troca, ficaram bloqueadas no código `AppData`, `Windows`, `Arquivos de Programas`, `ProgramData`, a Lixeira, `System Volume Information` e os arquivos do registro (`NTUSER.DAT`), pelo nome e pelas variáveis do Windows, e as pastas especiais (Documentos, Área de Trabalho…) não podem ser movidas nem ir para a quarentena. 4 testes novos (71 no total).
+
+**Abrir arquivos e programas (dez/2026, aguardando o teste):** `abrir_arquivo` (A) abre arquivo ou pasta liberada com o programa padrão e recusa executáveis e atalhos (`.exe`, `.bat`, `.lnk`, `.ps1`, `.vbs`…); `listar_programas` (V) e `abrir_programa` (A) usam a lista do menu Iniciar que o próprio Windows dá (`Get-StartApps`, que inclui os apps da Microsoft Store) e abrem pelo `shell:AppsFolder`; terminais, Editor do Registro, ferramentas de administrador, desinstaladores, Python e WSL ficam fora da lista. O "sim, sempre" de programa vale só para aquele programa. 10 testes novos (81 no total). **Não testado:** o `Get-StartApps` e a abertura de verdade, que só existem no Windows.
 

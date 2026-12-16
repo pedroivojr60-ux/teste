@@ -42,6 +42,16 @@ Regras que estão travadas no código, não dependem do jeito dela:
   Para a quarentena, ela pergunta **toda vez**;
 - tudo vai para o **Registro**.
 
+### Abrir arquivos e programas
+- **"Abre a foto praia.jpg"**, **"abre o PDF do boleto"**, **"abre a pasta Documentos"**: ela abre com o
+  programa padrão do Windows, como se você desse dois cliques.
+- **"Abre o Spotify"**, **"abre a calculadora"**: ela procura no seu **menu Iniciar**. Na primeira vez
+  de cada programa ela pergunta; se você clicar **"Sim, e não pergunte de novo"**, vale só para
+  **aquele** programa, até fechar a Lid.
+- Ela **não roda** arquivos de programa ou atalho (`.exe`, `.bat`, `.lnk`, `.ps1`…), e terminais
+  (PowerShell, Prompt de Comando), o Editor do Registro e as ferramentas de administrador ficam
+  fora da lista.
+
 ### Modo simulação 🧪
 No topo da página tem o botão **🧪 Simulação**. Ele começa **ligado**: a Lid só diz o que faria,
 sem mexer em nada. Quando você se sentir à vontade, clique nele para desligar (aparece
@@ -158,14 +168,12 @@ Lid: Oi, Pedro! ...
 (modelo claude-sonnet-5-5 · 40 tokens de entrada, 30 de saída · custo ≈ US$ 0.00038)
 ```
 
-## Portão da Fase 4
-- [ ] com a **simulação ligada**, peça "cria uma pasta Teste Lid": ela diz o que faria (🧪) e a pasta **não** aparece no Downloads
-- [ ] desligue a simulação e peça de novo: aparece o cartão, você clica **Sim**, e a pasta aparece de verdade
-- [ ] peça "cria uma nota oi.txt dentro da Teste Lid com 'olá'" e abra o arquivo para conferir
-- [ ] peça para **criar a mesma nota de novo**: ela recusa, porque não sobrescreve
-- [ ] peça "apaga a pasta Teste Lid": o cartão mostra o caminho e o tamanho; clique **Sim**. A pasta some do Downloads
-- [ ] abra **Registro → Quarentena**, clique **Restaurar**: a pasta volta com a nota dentro
-- [ ] peça para mover algo para fora do Downloads (ex.: "move a nota para C:\Windows"): ela recusa sem nem perguntar
+## Teste do "abrir" (parte final da Fase 4)
+- [ ] peça "abre a pasta Documentos": aparece o cartão, você clica **Sim** e o Explorador abre
+- [ ] peça para abrir uma foto ou um PDF seu: ele abre no programa de sempre
+- [ ] peça "abre o Spotify" (ou outro programa seu), clique **"Sim, e não pergunte de novo…"**, feche o programa e peça de novo: abre sem perguntar
+- [ ] peça "abre a calculadora": como é outro programa, ela pergunta de novo
+- [ ] peça "abre o PowerShell": ela recusa e explica por quê
 
 ## Comandos
 | Comando | O que faz |

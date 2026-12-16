@@ -7,9 +7,13 @@ Regras:
 - validar_*() roda ANTES de perguntar ao Pedro; assim ele só confirma o que dá para fazer.
 """
 import json
+import os
+import subprocess
 import secrets
 import shutil
+import sys
 import time
+import unicodedata
 from pathlib import Path
 
 from lid import gate, maos, memoria
@@ -223,3 +227,142 @@ def restaurar(id: str) -> str:
         raise AcaoInvalida("não consegui devolver; o item continua na quarentena")
     (caixa / "restaurado.txt").write_text(time.strftime("%Y-%m-%d %H:%M:%S"), encoding="utf-8")
     return f"Restaurado: {origem}"
+
+
+# ---------- abrir arquivos e programas ----------
+
+# abrir um destes é RODAR um programa: arquivo assim a Lid não abre (programas, só pela lista do menu Iniciar)
+EXTENSOES_EXECUTAVEIS = {".exe", ".bat", ".cmd", ".com", ".msi", ".msix", ".ps1", ".psm1", ".vbs", ".vbe",
+                         ".js", ".jse", ".wsf", ".wsh", ".hta", ".scr", ".pif", ".lnk", ".url", ".reg",
+                         ".jar", ".cpl", ".appx", ".appref-ms", ".dll", ".sys", ".inf", ".application"}
+
+# programas que dão poder demais (terminal, registro, ferramentas de administrador): fora da lista
+PROGRAMAS_BLOQUEADOS = ("powershell", "prompt de comando", "command prompt", "cmd", "terminal", "regedit",
+                        "editor do registro", "registry editor", "executar", "run", "ferramentas do windows",
+                        "windows tools", "ferramentas administrativas", "administrative tools", "gpedit",
+                        "política de grupo", "group policy", "serviços", "services", "agendador de tarefas",
+                        "task scheduler", "gerenciamento do computador", "computer management", "uninstall",
+                        "desinstalar", "recovery", "recuperação", "bash", "wsl", "ubuntu", "git bash", "python")
+
+
+def _abrir(alvo: str) -> None:
+    """Abre com o programa padrão do Windows (como dar dois cliques)."""
+    if sys.platform == "win32":
+        os.startfile(alvo)                   # noqa: S606 - alvo já foi conferido
+    else:
+        subprocess.Popen(["xdg-open", alvo], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+
+
+def _sem_acento(texto: str) -> str:
+    return "".join(c for c in unicodedata.normalize("NFD", texto.lower()) if unicodedata.category(c) != "Mn")
+
+
+def validar_abrir_arquivo(caminho: str) -> None:
+    alvo = maos.caminho_seguro(caminho)
+    if not alvo.exists():
+        raise AcaoInvalida(f"Não achei '{alvo}'.")
+    if alvo.is_file() and alvo.suffix.lower() in EXTENSOES_EXECUTAVEIS:
+        raise AcaoInvalida(f"'{alvo.name}' é um programa ou atalho. A Lid não roda arquivos assim; "
+                           "para programas, ela usa a lista do menu Iniciar.")
+
+
+def abrir_arquivo(caminho: str) -> str:
+    validar_abrir_arquivo(caminho)
+    alvo = maos.caminho_seguro(caminho)
+    _abrir(str(alvo))
+    return f"Abri: {alvo}"
+
+
+def frase_abrir_arquivo(caminho: str) -> str:
+    alvo = maos.caminho_seguro(caminho)
+    return f"Abrir {'a pasta' if alvo.is_dir() else 'o arquivo'} '{alvo}'"
+
+
+_PROGRAMAS: list[dict] | None = None
+
+
+def _ler_menu_iniciar() -> list[dict]:
+    """Os programas do menu Iniciar (os instalados e os da Microsoft Store), pelo próprio Windows."""
+    if sys.platform != "win32":
+        return []
+    comando = ["powershell", "-NoProfile", "-NonInteractive", "-Command",
+               "[Console]::OutputEncoding=[Text.Encoding]::UTF8; Get-StartApps | ConvertTo-Json -Compress"]
+    r = subprocess.run(comando, capture_output=True, timeout=30,
+                       creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+    dados = json.loads(r.stdout.decode("utf-8-sig", errors="replace").strip() or "[]")
+    if isinstance(dados, dict):
+        dados = [dados]
+    return [{"nome": d["Name"], "id": d["AppID"]} for d in dados if d.get("Name") and d.get("AppID")]
+
+
+def _bloqueado(nome: str) -> bool:
+    nome = _sem_acento(nome)
+    palavras = nome.replace("-", " ").replace("(", " ").replace(")", " ").split()
+    for b in map(_sem_acento, PROGRAMAS_BLOQUEADOS):
+        if (" " in b and b in nome) or b in palavras:
+            return True
+    return False
+
+
+def programas() -> list[dict]:
+    global _PROGRAMAS
+    if not _PROGRAMAS:                     # lista vazia (erro na leitura) tenta de novo na próxima
+        try:
+            todos = _ler_menu_iniciar()
+        except (OSError, subprocess.SubprocessError, json.JSONDecodeError):
+            todos = []
+        _PROGRAMAS = [p for p in todos if not _bloqueado(p["nome"])]
+    return _PROGRAMAS
+
+
+def _achar_programa(nome: str) -> dict:
+    lista = programas()
+    if not lista:
+        raise AcaoInvalida("Não consegui ler a lista de programas do menu Iniciar.")
+    procurado = _sem_acento(nome.strip())
+    exatos = [p for p in lista if _sem_acento(p["nome"]) == procurado]
+    if exatos:
+        return exatos[0]
+    parecidos = [p for p in lista if procurado and procurado in _sem_acento(p["nome"])]
+    if len(parecidos) == 1:
+        return parecidos[0]
+    if len(parecidos) > 1:
+        nomes = ", ".join(p["nome"] for p in parecidos[:8])
+        raise AcaoInvalida(f"Achei mais de um programa com '{nome}': {nomes}. Qual deles?")
+    raise AcaoInvalida(f"Não achei '{nome}' no menu Iniciar (ou ele está na lista de bloqueados).")
+
+
+def listar_programas(filtro: str = "") -> str:
+    lista = programas()
+    if filtro:
+        lista = [p for p in lista if _sem_acento(filtro) in _sem_acento(p["nome"])]
+    if not lista:
+        return "Nenhum programa encontrado no menu Iniciar."
+    nomes = sorted({p["nome"] for p in lista}, key=str.lower)
+    return f"{len(nomes)} programas que a Lid pode abrir:\n" + "\n".join(f"- {n}" for n in nomes[:150])
+
+
+def validar_abrir_programa(nome: str) -> None:
+    _achar_programa(nome)
+
+
+def frase_abrir_programa(nome: str) -> str:
+    return f"Abrir o programa {_achar_programa(nome)['nome']}"
+
+
+def chave_programa(nome: str) -> str:
+    try:
+        return _achar_programa(nome)["nome"]
+    except AcaoInvalida:
+        return nome
+
+
+def abrir_programa(nome: str) -> str:
+    programa = _achar_programa(nome)
+    if sys.platform == "win32":
+        subprocess.Popen(["explorer.exe", "shell:AppsFolder\\" + programa["id"]],
+                         creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+    else:
+        raise AcaoInvalida("Abrir programas só funciona no Windows.")
+    return f"Abri o programa {programa['nome']}"
+

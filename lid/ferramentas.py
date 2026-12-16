@@ -133,6 +133,26 @@ REGISTRO: list[Ferramenta] = [
         "Devolve um item da quarentena para o lugar de onde veio. Use o código que ver_quarentena mostra.",
         _esquema({"id": _texto("Código do item na quarentena, ex.: '20261216-153000-ab12'.")}, ["id"]),
         acoes.restaurar, acoes.frase_restaurar, validar=acoes.validar_restaurar, mexe_no_pc=True),
+    Ferramenta(
+        "abrir_arquivo", Risco.AMARELO,
+        "Abre um arquivo ou pasta das pastas liberadas com o programa padrão do Windows (como dar dois "
+        "cliques): fotos, PDFs, documentos, músicas, vídeos, pastas. Não abre programas nem atalhos "
+        "(.exe, .bat, .lnk…). O Pedro confirma na tela.",
+        _esquema({"caminho": _texto("Caminho do arquivo ou pasta.")}, ["caminho"]),
+        acoes.abrir_arquivo, acoes.frase_abrir_arquivo, validar=acoes.validar_abrir_arquivo, mexe_no_pc=True),
+    Ferramenta(
+        "listar_programas", Risco.VERDE,
+        "Lista os programas do menu Iniciar que a Lid pode abrir. Use 'filtro' para procurar por parte do nome.",
+        _esquema({"filtro": _texto("Parte do nome, ex.: 'spot'. Vazio lista todos.")}, []),
+        acoes.listar_programas, lambda filtro="": "Ver a lista de programas"),
+    Ferramenta(
+        "abrir_programa", Risco.AMARELO,
+        "Abre um programa do menu Iniciar pelo nome, ex.: 'Spotify', 'Calculadora', 'Google Chrome'. "
+        "Terminais e ferramentas de administrador ficam fora da lista. O Pedro confirma na primeira vez "
+        "de cada programa.",
+        _esquema({"nome": _texto("Nome do programa como aparece no menu Iniciar.")}, ["nome"]),
+        acoes.abrir_programa, acoes.frase_abrir_programa, validar=acoes.validar_abrir_programa,
+        mexe_no_pc=True, chave_sempre=acoes.chave_programa),
 ]
 
 POR_NOME = {f.nome: f for f in REGISTRO}
@@ -143,7 +163,8 @@ FERRAMENTAS = [{"name": f.nome, "description": f.descricao, "input_schema": f.es
 # frases curtas para a tela, por ferramenta
 ICONES = {"lembrar": "🧠", "esquecer": "🧹", "buscar_memoria": "🔎", "ver_registro": "📋",
           "criar_pasta": "📁", "criar_nota": "📝", "mover": "📦", "mandar_para_quarentena": "🗃️",
-          "ver_quarentena": "🗃️", "restaurar": "↩️"}
+          "ver_quarentena": "🗃️", "restaurar": "↩️",
+          "abrir_arquivo": "📂", "listar_programas": "🧩", "abrir_programa": "🚀"}
 
 
 def _frase_segura(f: Ferramenta, args: dict) -> str:

@@ -216,3 +216,75 @@ def test_config_antiga_so_com_downloads_vira_pasta_de_usuario(dados_temporarios,
     config.arquivo().write_text(editada, encoding="utf-8")
     config.ler()
     assert config.arquivo().read_text(encoding="utf-8") == editada
+
+
+# ---------- abrir arquivos e programas ----------
+
+@pytest.fixture
+def abertos(monkeypatch):
+    lista = []
+    monkeypatch.setattr(acoes, "_abrir", lambda alvo: lista.append(alvo))
+    return lista
+
+
+def test_abrir_arquivo_pede_e_abre(pasta, de_verdade, abertos):
+    (resultado, frase), perguntas = _executar("abrir_arquivo", {"caminho": "fotos/praia.jpg"})
+    assert abertos == [str(pasta / "fotos" / "praia.jpg")] and frase.startswith("📂")
+    assert perguntas[0][0] == f"Abrir o arquivo '{pasta / 'fotos' / 'praia.jpg'}'"
+
+
+@pytest.mark.parametrize("nome", ["instalador.exe", "limpar.bat", "atalho.lnk", "script.ps1", "x.vbs"])
+def test_nao_abre_programa_nem_atalho(pasta, de_verdade, abertos, nome):
+    (pasta / nome).write_text("x", encoding="utf-8")
+    (resultado, _), perguntas = _executar("abrir_arquivo", {"caminho": nome})
+    assert "não roda arquivos assim" in resultado and abertos == [] and perguntas == []
+
+
+def test_abrir_em_simulacao_nao_abre(pasta, abertos):
+    (resultado, frase), _ = _executar("abrir_arquivo", {"caminho": "nota.txt"})
+    assert resultado.startswith("SIMULAÇÃO") and abertos == []
+
+
+@pytest.fixture
+def menu(monkeypatch):
+    monkeypatch.setattr(acoes, "_PROGRAMAS", None)
+    monkeypatch.setattr(acoes, "_ler_menu_iniciar", lambda: [
+        {"nome": "Spotify", "id": "SpotifyAB.SpotifyMusic!Spotify"},
+        {"nome": "Calculadora", "id": "Microsoft.WindowsCalculator!App"},
+        {"nome": "Google Chrome", "id": "Chrome"},
+        {"nome": "Windows PowerShell", "id": "ps"},
+        {"nome": "Prompt de Comando", "id": "cmd"},
+        {"nome": "Editor do Registro", "id": "regedit"},
+        {"nome": "Terminal", "id": "wt"},
+        {"nome": "Microsoft Teams", "id": "teams"},
+        {"nome": "Microsoft Edge", "id": "edge"},
+    ])
+    chamadas = []
+    monkeypatch.setattr(acoes.subprocess, "Popen", lambda args, **k: chamadas.append(args))
+    monkeypatch.setattr(acoes.sys, "platform", "win32")
+    return chamadas
+
+
+def test_lista_de_programas_sem_os_perigosos(menu):
+    texto = acoes.listar_programas()
+    assert "Spotify" in texto and "Calculadora" in texto
+    for perigoso in ("PowerShell", "Prompt de Comando", "Registro", "Terminal"):
+        assert perigoso not in texto
+
+
+def test_abrir_programa_sempre_vale_so_para_aquele(dados_temporarios, de_verdade, menu):
+    sempre = set()
+    (_, frase), perguntas = _executar("abrir_programa", {"nome": "spotify"}, resposta="sempre", sempre=sempre)
+    assert menu == [["explorer.exe", "shell:AppsFolder\\SpotifyAB.SpotifyMusic!Spotify"]] and frase.startswith("🚀")
+    assert perguntas[0][0] == "Abrir o programa Spotify"
+    (_, _), perguntas = _executar("abrir_programa", {"nome": "Spotify"}, sempre=sempre)
+    assert perguntas == []                                   # o Spotify já foi liberado
+    (_, _), perguntas = _executar("abrir_programa", {"nome": "calculadora"}, sempre=sempre)
+    assert len(perguntas) == 1                               # outro programa: pergunta
+
+
+def test_programa_ambiguo_bloqueado_ou_inexistente(dados_temporarios, de_verdade, menu):
+    (resultado, _), _ = _executar("abrir_programa", {"nome": "microsoft"})
+    assert "mais de um" in resultado and "Teams" in resultado
+    (resultado, _), perguntas = _executar("abrir_programa", {"nome": "PowerShell"})
+    assert "Não achei" in resultado and perguntas == [] and menu == []

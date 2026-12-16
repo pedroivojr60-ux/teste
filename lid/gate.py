@@ -34,6 +34,8 @@ class Ferramenta:
     validar: Callable[..., None] | None = None
     # mexe em arquivos do computador: no modo simulação, só diz o que faria
     mexe_no_pc: bool = False
+    # o "sim, sempre" vale para quê: por padrão, para a ferramenta toda; abrir_programa usa o nome do programa
+    chave_sempre: Callable[..., str] | None = None
 
 
 class Parado(Exception):
@@ -140,14 +142,15 @@ def rodar(f: Ferramenta, args: dict, confirmar: Confirmar, sempre: set[str], lim
         return {"ok": True, "simulado": True,
                 "saida": f"SIMULAÇÃO (nada foi feito): eu faria isto → {texto}. "
                          "Para fazer de verdade, o Pedro desliga o modo simulação no topo da página."}
-    precisa = f.risco is Risco.VERMELHO or (f.risco is Risco.AMARELO and f.nome not in sempre)
+    chave = f.nome + (":" + f.chave_sempre(**args).lower() if f.chave_sempre else "")
+    precisa = f.risco is Risco.VERMELHO or (f.risco is Risco.AMARELO and chave not in sempre)
     if precisa:
         resposta = confirmar(texto, f.risco)
         if resposta not in ("sim", "sempre"):
             registrar({"ferramenta": f.nome, "risco": f.risco.value, "acao": texto, "resultado": "recusado"})
             return {"ok": False, "motivo": "a pessoa não confirmou"}
         if resposta == "sempre" and f.risco is Risco.AMARELO:
-            sempre.add(f.nome)
+            sempre.add(chave)
     try:
         saida = f.executar(**args)
         resultado = {"ok": True, "saida": saida}
