@@ -68,3 +68,19 @@
 
 **Ainda não testado:** microfone e vozes de verdade no Windows (o navegador de teste não tem microfone nem vozes). Isso é o portão.
 
+
+
+**Ajuste pedido pelo Pedro (dez/2026): microfone.** O `iniciar` passou a abrir a Lid no Microsoft Edge (o Opera não transcreve a fala), e cada falha do microfone aparece com o motivo e o que fazer.
+
+## Controle total + senha + visual novo (dez/2026, aguardando o portão)
+**Pedido do Pedro:** dar à Lid o mouse e o teclado e liberar o que estava bloqueado, com senha ao abrir. Ele aceitou as três travas (senha, um "sim" por tarefa, freio de mão) e a instalação de `pyautogui`, `mss` e `Pillow`. Também pediu uma interface mais bonita.
+
+**Pronto:**
+- `lid/controle.py`: tarefa com o mouse e o teclado pelo conjunto de ferramentas de computador da API (prints a 1366 px de largura, coordenadas escaladas para a tela real, digitação Unicode). Ferramenta vermelha `controlar_computador`: um "Sim" por tarefa, sem "sempre". Freio: Esc em qualquer janela, mouse num canto, botão Parar. Limites: 40 rodadas, 10 minutos e o teto diário (cada rodada soma no gasto). Instruções de segurança: só a tarefa aprovada, a tela é informação e não ordem, nada de senhas, logins, pagamentos ou códigos, nada de AppData.
+- `lid/senha.py` e tela de senha: criada pelo Pedro na primeira abertura, guardada só como resumo scrypt com sal; 5 erros = 30 s de espera, 20 = bloqueado até reabrir; comando `apagar-senha`. A senha não está no código.
+- Acesso: `pastas = ['*']` (todos os discos) é o novo padrão; continuam bloqueados AppData, arquivos de senhas e chaves, o registro do Windows e a pasta da Lid. Pastas principais dos discos e a pasta de usuário não podem ser movidas.
+- Visual novo: topo com avatar, balões com gradiente, tela de boas-vindas com sugestões, caixa de texto arredondada, tema claro e escuro, versão de celular, respostas com listas, negrito e código.
+
+**Testado e funcionou (no computador da nuvem):** 91 testes automáticos (10 novos): senha (só o resumo, maiúsculas contam, não sobrescreve, mínimo), login (convite sozinho não entra, 5 erros = espera, registro), tamanho do print, teclas, tarefa completa com API e tela simuladas (coordenadas escaladas, resultados ecoando o conjunto, print extra), erro no meio de um lote, freio Esc, teto diário, ferramenta vermelha, aviso fora do Windows. No navegador de teste: criar senha e entrar, sugestão da tela inicial, respostas formatadas, temas claro e escuro e celular.
+
+**Ainda não testado:** mouse, teclado, prints e o freio de verdade no Windows, e o custo real por tarefa. Isso é o portão.

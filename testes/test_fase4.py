@@ -180,14 +180,19 @@ def test_til_libera_a_pasta_de_usuario(casa):
     assert "carta.txt" in maos.listar_pasta("Documents")
 
 
-def test_appdata_sistema_e_registro_bloqueados(casa):
+def test_appdata_e_registro_bloqueados_e_sistema_liberado(casa, monkeypatch):
     home, sistema = casa
     texto = maos.listar_pasta()
     assert "Documents" in texto and "AppData" not in texto and "NTUSER" not in texto
-    for pedido in ("AppData", "AppData/Local/Google/Chrome/User Data/Default", "NTUSER.DAT",
-                   str(sistema), str(sistema / "System32")):
+    for pedido in ("AppData", "AppData/Local/Google/Chrome/User Data/Default", "NTUSER.DAT"):
         with pytest.raises(maos.ForaDaPasta):
             maos.caminho_seguro(pedido)
+    # AppData fora do lugar de sempre também (pela variável do Windows)
+    monkeypatch.setenv("LOCALAPPDATA", str(home / "Projetos"))
+    with pytest.raises(maos.ForaDaPasta):
+        maos.caminho_seguro("Projetos")
+    # a pasta do Windows foi liberada a pedido do Pedro (dez/2026)
+    assert maos.caminho_seguro(str(sistema / "System32")) == (sistema / "System32").resolve()
     assert "AppData" not in maos.espaco()
 
 
@@ -210,7 +215,9 @@ def test_config_antiga_so_com_downloads_vira_pasta_de_usuario(dados_temporarios,
               f"pastas = ['{downloads}']\nlimite_diario_usd = 0.3\n")
     config.arquivo().write_text(antiga, encoding="utf-8")
     dados = config.ler()
-    assert dados["pastas"] == [tmp_path] and dados["limite_diario_usd"] == 0.3
+    # o Pedro pediu tudo liberado (dez/2026): o padrão antigo vira '*' (todos os discos)
+    assert "pastas = ['*']" in config.arquivo().read_text(encoding="utf-8")
+    assert dados["pastas"] == config._todos_os_discos() and dados["limite_diario_usd"] == 0.3
     # editada pelo Pedro: não mexe
     editada = antiga.replace(f"['{downloads}']", f"['{downloads}', 'D:\\\\Fotos']")
     config.arquivo().write_text(editada, encoding="utf-8")

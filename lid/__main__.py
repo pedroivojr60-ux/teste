@@ -4,6 +4,7 @@
     uv run python -m lid testar        faz uma chamada de teste ("diga oi")
     uv run python -m lid servidor      abre o chat da Lid no navegador (é o que o iniciar.bat faz)
     uv run python -m lid apagar-chave  remove a chave do cofre
+    uv run python -m lid apagar-senha  apaga a senha da Lid (para criar outra na página)
 """
 import getpass
 import sys
@@ -54,8 +55,17 @@ def cmd_apagar_chave() -> int:
     return 0
 
 
+def cmd_apagar_senha() -> int:
+    from lid import senha
+    if senha.apagar():
+        print("Senha apagada. Na próxima vez que abrir a Lid, a página pede para criar uma nova.")
+    else:
+        print("A Lid ainda não tinha senha.")
+    return 0
+
+
 COMANDOS = {"chave": cmd_chave, "testar": cmd_testar, "servidor": cmd_servidor,
-            "apagar-chave": cmd_apagar_chave}
+            "apagar-chave": cmd_apagar_chave, "apagar-senha": cmd_apagar_senha}
 
 
 def main() -> int:

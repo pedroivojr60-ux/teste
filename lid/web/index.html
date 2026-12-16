@@ -6,105 +6,193 @@
 <title>Lid</title>
 <style>
   :root {
-    --fundo: #f6f4f1; --cartao: #ffffff; --texto: #2b2622; --suave: #7a716a;
-    --borda: #e4dfd9; --destaque: #b4547a; --destaque-texto: #ffffff;
-    --minha: #f3e3ea; --erro: #a8332f; --erro-fundo: #fbeae9;
+    --fundo: #f7f5f8; --fundo-2: #efebf3; --cartao: #ffffff; --texto: #231f2b; --suave: #6f6879;
+    --borda: #e5e0ea; --destaque: #8b5cf6; --destaque-2: #ec4899; --destaque-texto: #ffffff;
+    --minha: linear-gradient(135deg, #8b5cf6, #ec4899); --minha-texto: #ffffff;
+    --erro: #b4233a; --erro-fundo: #fdecef; --ok: #16a34a; --aviso: #b45309;
+    --sombra: 0 1px 2px rgb(30 20 50 / .06), 0 8px 24px rgb(30 20 50 / .06);
+    --raio: 18px;
   }
   @media (prefers-color-scheme: dark) {
     :root {
-      --fundo: #1d1a18; --cartao: #282422; --texto: #eee7e1; --suave: #a59b93;
-      --borda: #3a3431; --destaque: #e07fa5; --destaque-texto: #1d1a18;
-      --minha: #3d2b33; --erro: #f19a95; --erro-fundo: #3b2423;
+      --fundo: #131118; --fundo-2: #1b1822; --cartao: #1f1b27; --texto: #efeaf6; --suave: #a59cb3;
+      --borda: #2f2939; --destaque: #a78bfa; --destaque-2: #f472b6; --destaque-texto: #131118;
+      --minha: linear-gradient(135deg, #7c3aed, #db2777); --minha-texto: #ffffff;
+      --erro: #fb7185; --erro-fundo: #3a1621; --ok: #4ade80; --aviso: #fbbf24;
+      --sombra: 0 1px 2px rgb(0 0 0 / .3), 0 8px 24px rgb(0 0 0 / .25);
     }
   }
   * { box-sizing: border-box; }
   body {
-    margin: 0; background: var(--fundo); color: var(--texto);
-    font: 16px/1.5 system-ui, "Segoe UI", sans-serif;
+    margin: 0; color: var(--texto); background: var(--fundo);
+    background-image: radial-gradient(900px 500px at 100% -10%, color-mix(in srgb, var(--destaque) 12%, transparent), transparent),
+                      radial-gradient(700px 400px at -10% 110%, color-mix(in srgb, var(--destaque-2) 10%, transparent), transparent);
+    font: 15.5px/1.55 "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif;
     display: flex; flex-direction: column; height: 100dvh;
   }
-  header {
-    display: flex; align-items: center; gap: 12px; padding: 12px 16px;
-    border-bottom: 1px solid var(--borda); background: var(--cartao);
-  }
-  header { flex-wrap: wrap; }
-  header h1 { margin: 0; font-size: 20px; }
-  #simulacao.ligada { border-color: var(--destaque); color: var(--destaque); }
-  #simulacao.desligada { border-color: var(--erro); color: var(--erro); }
-  header .gasto { margin-left: auto; color: var(--suave); font-size: 14px; }
   button {
-    font: inherit; border: 1px solid var(--borda); background: var(--cartao); color: var(--texto);
-    border-radius: 8px; padding: 6px 12px; cursor: pointer;
+    font: inherit; font-size: 14px; border: 1px solid var(--borda); background: var(--cartao); color: var(--texto);
+    border-radius: 999px; padding: 7px 14px; cursor: pointer; transition: background .15s, border-color .15s, transform .1s;
   }
+  button:hover:not(:disabled) { border-color: color-mix(in srgb, var(--destaque) 50%, var(--borda)); }
+  button:active:not(:disabled) { transform: scale(.97); }
   button:disabled { opacity: .5; cursor: default; }
-  main { flex: 1; overflow-y: auto; padding: 16px; }
-  .lista { max-width: 760px; margin: 0 auto; display: flex; flex-direction: column; gap: 12px; }
-  .msg { padding: 10px 14px; border-radius: 12px; white-space: pre-wrap; overflow-wrap: anywhere; max-width: 85%; }
-  .msg.minha { align-self: flex-end; background: var(--minha); }
-  .msg.lid { align-self: flex-start; background: var(--cartao); border: 1px solid var(--borda); }
-  .msg.erro { align-self: stretch; max-width: none; background: var(--erro-fundo); color: var(--erro); }
-  .msg .info { display: block; margin-top: 6px; color: var(--suave); font-size: 12px; }
-  .msg.pensando .corpo::after { content: "…"; color: var(--suave); }
-  .msg .acao { display: block; margin: 4px 0; color: var(--suave); font-size: 13px; }
-  .vazio { color: var(--suave); text-align: center; margin-top: 15vh; }
+  button:focus-visible, textarea:focus-visible, input:focus-visible, select:focus-visible {
+    outline: 2px solid var(--destaque); outline-offset: 2px; }
+  form .caixa textarea:focus-visible { outline: none; }
+
+  /* ---------- topo ---------- */
+  header {
+    display: flex; align-items: center; gap: 8px; flex-wrap: wrap; padding: 10px 18px;
+    background: color-mix(in srgb, var(--cartao) 80%, transparent); backdrop-filter: blur(12px);
+    border-bottom: 1px solid var(--borda); position: relative; z-index: 2;
+  }
+  .marca { display: flex; align-items: center; gap: 10px; margin-right: 8px; }
+  .avatar {
+    width: 34px; height: 34px; border-radius: 50%; display: grid; place-items: center; flex: none;
+    background: linear-gradient(135deg, var(--destaque), var(--destaque-2)); color: #fff; font-weight: 700;
+    box-shadow: 0 4px 14px color-mix(in srgb, var(--destaque) 40%, transparent);
+  }
+  .marca h1 { margin: 0; font-size: 18px; letter-spacing: .2px; }
+  .marca small { display: block; color: var(--suave); font-size: 12px; line-height: 1.2; }
+  .marca small::before { content: ""; display: inline-block; width: 7px; height: 7px; border-radius: 50%;
+    background: var(--ok); margin-right: 5px; vertical-align: 1px; }
+  header nav { display: flex; gap: 6px; flex-wrap: wrap; }
+  header .gasto { margin-left: auto; color: var(--suave); font-size: 13px; white-space: nowrap; }
+  #simulacao.ligada { color: var(--aviso); border-color: color-mix(in srgb, var(--aviso) 45%, var(--borda)); }
+  #simulacao.desligada { color: var(--erro); border-color: color-mix(in srgb, var(--erro) 45%, var(--borda)); }
+  #abrir-voz.ligada { color: var(--destaque); border-color: color-mix(in srgb, var(--destaque) 55%, var(--borda)); }
+
+  /* ---------- conversa ---------- */
+  main { flex: 1; overflow-y: auto; padding: 24px 16px 8px; scroll-behavior: smooth; }
+  .lista { max-width: 780px; margin: 0 auto; display: flex; flex-direction: column; gap: 14px; }
+  .msg { padding: 11px 16px; border-radius: var(--raio); overflow-wrap: anywhere; max-width: 82%;
+    animation: entra .18s ease-out; }
+  @keyframes entra { from { opacity: 0; transform: translateY(6px); } }
+  .msg.minha { align-self: flex-end; background: var(--minha); color: var(--minha-texto);
+    border-bottom-right-radius: 6px; white-space: pre-wrap; box-shadow: var(--sombra); }
+  .msg.lid { align-self: flex-start; background: var(--cartao); border: 1px solid var(--borda);
+    border-bottom-left-radius: 6px; box-shadow: var(--sombra); }
+  .msg.erro { align-self: stretch; max-width: none; background: var(--erro-fundo); color: var(--erro);
+    border-radius: 12px; font-size: 14px; }
+  .msg .parte p { margin: 0 0 .55em; } .msg .parte p:last-child { margin-bottom: 0; }
+  .msg .parte ul, .msg .parte ol { margin: .2em 0 .6em; padding-left: 1.3em; }
+  .msg .parte code { font-family: "Cascadia Code", Consolas, monospace; font-size: .9em;
+    background: var(--fundo-2); padding: 1px 5px; border-radius: 6px; }
+  .msg .parte pre { background: var(--fundo-2); padding: 10px 12px; border-radius: 10px; overflow-x: auto; }
+  .msg .parte pre code { background: none; padding: 0; }
+  .msg .parte .titulo { display: block; font-weight: 650; margin: .3em 0; }
+  .msg .info { display: block; margin-top: 8px; color: var(--suave); font-size: 11.5px; }
+  .msg.pensando .corpo:empty::after { content: ""; display: inline-block; width: 36px; height: 10px;
+    background: radial-gradient(circle 4px, var(--suave) 98%, transparent) 0 50% / 12px 10px repeat-x;
+    animation: pontos 1s steps(4) infinite; opacity: .7; }
+  @keyframes pontos { from { width: 0; } to { width: 36px; } }
+  .msg .acao { display: block; margin: 6px 0; padding: 5px 10px; border-radius: 10px; font-size: 13px;
+    color: var(--suave); background: var(--fundo-2); width: fit-content; max-width: 100%; }
+
+  .boas-vindas { text-align: center; margin: 9vh auto 0; max-width: 560px; }
+  .boas-vindas .avatar { width: 64px; height: 64px; font-size: 26px; margin: 0 auto 14px; }
+  .boas-vindas h2 { margin: 0 0 6px; font-size: 24px; }
+  .boas-vindas p { margin: 0 0 18px; color: var(--suave); }
+  .sugestoes { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; }
+  .sugestoes button { background: var(--cartao); box-shadow: var(--sombra); }
+
+  /* ---------- caixa de escrever ---------- */
+  form { padding: 10px 16px 16px; }
+  form .caixa {
+    display: flex; gap: 8px; align-items: flex-end; max-width: 780px; margin: 0 auto; padding: 8px;
+    background: var(--cartao); border: 1px solid var(--borda); border-radius: 22px; box-shadow: var(--sombra);
+  }
+  form .caixa:focus-within { border-color: color-mix(in srgb, var(--destaque) 55%, var(--borda)); }
+  textarea {
+    flex: 1; resize: none; font: inherit; padding: 9px 10px; border: none; background: transparent;
+    color: var(--texto); min-height: 42px; max-height: 180px; outline: none;
+  }
+  form button { height: 42px; min-width: 42px; padding: 0 16px; border: none; font-weight: 600; }
+  form button#enviar { background: linear-gradient(135deg, var(--destaque), var(--destaque-2)); color: #fff; }
+  form button.parar { background: var(--erro); color: #fff; }
+  form button.mic { background: var(--fundo-2); color: var(--texto); padding: 0 12px; font-size: 17px; }
+  form button.mic.ouvindo { background: var(--erro); color: #fff; animation: pulsa 1.2s infinite; }
+  @keyframes pulsa { 50% { box-shadow: 0 0 0 6px color-mix(in srgb, var(--erro) 25%, transparent); } }
+  .rodape { text-align: center; color: var(--suave); font-size: 11.5px; margin-top: 6px; }
+
+  /* ---------- janelas ---------- */
   dialog {
     width: min(640px, calc(100vw - 32px)); max-height: 85dvh; border: 1px solid var(--borda);
-    border-radius: 12px; background: var(--cartao); color: var(--texto); padding: 16px 20px;
+    border-radius: 20px; background: var(--cartao); color: var(--texto); padding: 20px 22px; box-shadow: var(--sombra);
   }
-  dialog::backdrop { background: rgb(0 0 0 / .35); }
-  dialog h2 { margin: 0 0 4px; font-size: 18px; }
-  dialog h3 { margin: 20px 0 8px; font-size: 15px; }
-  dialog .dica { color: var(--suave); font-size: 13px; margin: 0 0 8px; }
-  .fato { display: flex; gap: 8px; align-items: flex-start; padding: 8px 0; border-top: 1px solid var(--borda); }
+  dialog::backdrop { background: rgb(15 10 25 / .45); backdrop-filter: blur(3px); }
+  dialog h2 { margin: 0 0 4px; font-size: 19px; }
+  dialog h3 { margin: 22px 0 8px; font-size: 14px; text-transform: uppercase; letter-spacing: .6px; color: var(--suave); }
+  dialog .dica { color: var(--suave); font-size: 13px; margin: 0 0 8px; overflow-wrap: anywhere; }
+  .fato { display: flex; gap: 8px; align-items: flex-start; padding: 10px 0; border-top: 1px solid var(--borda); }
   .fato div { flex: 1; overflow-wrap: anywhere; }
   .fato small { display: block; color: var(--suave); }
   .linha { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
-  .linha input { font: inherit; padding: 4px 8px; border-radius: 8px; border: 1px solid var(--borda);
-    background: var(--fundo); color: var(--texto); }
-  #aviso-memoria { color: var(--suave); font-size: 13px; min-height: 1.5em; }
-  form {
-    display: flex; gap: 8px; padding: 12px 16px; border-top: 1px solid var(--borda);
-    background: var(--cartao); max-width: 100%;
-  }
-  form .caixa { display: flex; gap: 8px; width: 100%; max-width: 760px; margin: 0 auto; }
-  textarea {
-    flex: 1; resize: none; font: inherit; padding: 8px 12px; border-radius: 8px;
-    border: 1px solid var(--borda); background: var(--fundo); color: var(--texto); min-height: 44px;
-  }
-  form button { background: var(--destaque); color: var(--destaque-texto); border: none; padding: 0 18px; }
-  form button.parar { background: var(--erro); color: var(--cartao); }
-  form button.mic { background: var(--cartao); color: var(--texto); border: 1px solid var(--borda); padding: 0 14px; }
-  form button.mic.ouvindo { background: var(--erro); color: var(--cartao); border-color: var(--erro); }
-  #abrir-voz.ligada { border-color: var(--destaque); color: var(--destaque); }
-  dialog label.opcao { display: flex; gap: 8px; align-items: flex-start; margin: 8px 0; }
-  dialog select { font: inherit; padding: 4px 8px; border-radius: 8px; border: 1px solid var(--borda);
+  .linha input, dialog select { font: inherit; padding: 6px 10px; border-radius: 10px; border: 1px solid var(--borda);
     background: var(--fundo); color: var(--texto); max-width: 100%; }
-  .confirmar { display: block; margin: 8px 0; padding: 10px 12px; border-radius: 10px;
-    border: 1px solid var(--borda); background: var(--fundo); white-space: normal; }
-  .confirmar.R { border-color: var(--erro); }
-  .confirmar p { margin: 0 0 8px; }
-  .confirmar .linha button.sim { background: var(--destaque); color: var(--destaque-texto); border: none; }
+  #aviso-memoria { color: var(--suave); font-size: 13px; min-height: 1.5em; }
+  dialog label.opcao { display: flex; gap: 10px; align-items: flex-start; margin: 10px 0; }
+  .confirmar { display: block; margin: 10px 0; padding: 12px 14px; border-radius: 14px;
+    border: 1px solid color-mix(in srgb, var(--aviso) 40%, var(--borda));
+    background: color-mix(in srgb, var(--aviso) 7%, var(--cartao)); }
+  .confirmar.R { border-color: color-mix(in srgb, var(--erro) 50%, var(--borda));
+    background: color-mix(in srgb, var(--erro) 7%, var(--cartao)); }
+  .confirmar p { margin: 0 0 10px; }
+  .confirmar .linha button.sim { background: linear-gradient(135deg, var(--destaque), var(--destaque-2)); color: #fff; border: none; }
   .confirmar small { color: var(--suave); }
-  .evento { padding: 6px 0; border-top: 1px solid var(--borda); font-size: 14px; overflow-wrap: anywhere; }
+  .evento { padding: 7px 0; border-top: 1px solid var(--borda); font-size: 14px; overflow-wrap: anywhere; }
   .evento small { color: var(--suave); }
-  .selo { display: inline-block; min-width: 1.6em; text-align: center; border-radius: 6px; font-size: 12px;
-    padding: 0 4px; margin-right: 4px; border: 1px solid var(--borda); }
+  .selo { display: inline-block; min-width: 1.7em; text-align: center; border-radius: 6px; font-size: 11.5px;
+    font-weight: 700; padding: 0 5px; margin-right: 6px; background: var(--fundo-2); }
+
+  /* ---------- tela da senha ---------- */
+  #entrada-senha { position: fixed; inset: 0; z-index: 10; display: grid; place-items: center; padding: 16px;
+    background: inherit; background-color: var(--fundo); }
+  #entrada-senha[hidden] { display: none; }
+  .cartao-senha { width: min(380px, 100%); text-align: center; background: var(--cartao); border: 1px solid var(--borda);
+    border-radius: 24px; padding: 30px 26px; box-shadow: var(--sombra); }
+  .cartao-senha .avatar { width: 64px; height: 64px; font-size: 26px; margin: 0 auto 14px; }
+  .cartao-senha h2 { margin: 0 0 4px; font-size: 22px; }
+  .cartao-senha p { margin: 0 0 18px; color: var(--suave); font-size: 14px; }
+  .cartao-senha input { width: 100%; font: inherit; padding: 11px 14px; border-radius: 12px; margin-bottom: 10px;
+    border: 1px solid var(--borda); background: var(--fundo); color: var(--texto); }
+  .cartao-senha button { width: 100%; padding: 11px; border: none; font-weight: 600; font-size: 15px;
+    background: linear-gradient(135deg, var(--destaque), var(--destaque-2)); color: #fff; border-radius: 12px; }
+  #aviso-senha { color: var(--erro); font-size: 13px; min-height: 1.4em; margin: 6px 0 0; }
+
+  @media (max-width: 640px) {
+    header { padding: 8px 12px; } header .gasto { width: 100%; margin: 0; }
+    header nav button { padding: 6px 10px; font-size: 13px; }
+    .msg { max-width: 92%; } form { padding: 8px 10px 12px; }
+  }
 </style>
 </head>
 <body>
+<div id="entrada-senha" hidden>
+  <form class="cartao-senha" id="form-senha" autocomplete="off">
+    <div class="avatar">L</div>
+    <h2 id="titulo-senha">Oi, Pedro!</h2>
+    <p id="texto-senha">Digite a senha da Lid para entrar.</p>
+    <input type="password" id="senha" placeholder="Senha" aria-label="Senha" autocomplete="current-password">
+    <input type="password" id="senha-2" placeholder="Repita a senha" aria-label="Repita a senha" hidden autocomplete="new-password">
+    <button type="submit" id="botao-senha">Entrar</button>
+    <p id="aviso-senha"></p>
+  </form>
+</div>
 <header>
-  <h1>Lid</h1>
-  <button id="nova" type="button">Nova conversa</button>
-  <button id="abrir-memoria" type="button">Memória</button>
-  <button id="abrir-registro" type="button">Registro</button>
-  <button id="abrir-voz" type="button" title="Falar com a Lid e ouvir as respostas">🔊 Voz</button>
-  <button id="simulacao" type="button" title="No modo simulação, a Lid só diz o que faria nos seus arquivos">🧪 Simulação…</button>
+  <div class="marca"><div class="avatar">L</div><div><h1>Lid</h1><small>no ar</small></div></div>
+  <nav>
+    <button id="nova" type="button">＋ Nova conversa</button>
+    <button id="abrir-memoria" type="button">🧠 Memória</button>
+    <button id="abrir-registro" type="button">📋 Registro</button>
+    <button id="abrir-voz" type="button" title="Falar com a Lid e ouvir as respostas">🔊 Voz</button>
+    <button id="simulacao" type="button" title="No modo simulação, a Lid só diz o que faria nos seus arquivos">🧪 Simulação…</button>
+  </nav>
   <span class="gasto" id="gasto">Gasto desta conversa: US$ 0,0000</span>
 </header>
 <main id="rolagem">
-  <div class="lista" id="lista">
-    <p class="vazio" id="vazio">Oi, Pedro! Pode falar comigo 😊</p>
-  </div>
+  <div class="lista" id="lista"></div>
 </main>
 <dialog id="memoria">
   <div class="linha"><h2>O que a Lid sabe sobre você</h2><button id="fechar-memoria" type="button" style="margin-left:auto">Fechar</button></div>
@@ -149,19 +237,22 @@
 </dialog>
 <form id="form">
   <div class="caixa">
-    <textarea id="entrada" rows="1" placeholder="Escreva para a Lid… (Enter envia, Shift+Enter pula linha)" autofocus></textarea>
+    <textarea id="entrada" rows="1" placeholder="Escreva ou fale com a Lid…" autofocus></textarea>
     <button id="mic" type="button" class="mic" title="Falar (Ctrl+Espaço)" aria-label="Falar">🎤</button>
     <button id="enviar" type="submit">Enviar</button>
     <button id="parar" type="button" class="parar" hidden title="Atalho: tecla Esc">Parar ✋</button>
   </div>
+  <div class="rodape">Enter envia · Shift+Enter pula linha · Ctrl+Espaço fala · Esc para tudo</div>
 </form>
 <script>
-  // o token chega no endereço aberto pelo iniciar.bat; guardamos e tiramos da barra
+  // o convite chega no endereço aberto pelo iniciar.bat; a sessão vem depois da senha
   const params = new URLSearchParams(location.search);
-  let token = params.get("t");
+  let convite = params.get("t");
+  let token = null;
   try {
-    if (token) sessionStorage.setItem("lid-token", token);
-    else token = sessionStorage.getItem("lid-token");
+    if (convite) sessionStorage.setItem("lid-convite", convite);
+    else convite = sessionStorage.getItem("lid-convite");
+    token = sessionStorage.getItem("lid-sessao");
   } catch (e) {}
   if (params.has("t")) history.replaceState(null, "", "/");
 
@@ -175,13 +266,78 @@
 
   const dolar = (v, casas) => "US$ " + v.toFixed(casas).replace(".", ",");
 
+  // ---------- texto com formatação simples (negrito, listas, código), sempre escapado ----------
+  function escapar(t) {
+    return t.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+  }
+  function emLinha(t) {
+    return t.replace(/`([^`]+)`/g, "<code>$1</code>")
+      .replace(/\*\*([^*]+)\*\*/g, "<strong>$1</strong>")
+      .replace(/(^|[\s(])\*([^*\s][^*]*)\*(?=[\s).,!?:;]|$)/g, "$1<em>$2</em>");
+  }
+  function formatar(bruto) {
+    const blocos = escapar(bruto).split(/```/);
+    let html = "";
+    blocos.forEach((bloco, i) => {
+      if (i % 2) { html += "<pre><code>" + bloco.replace(/^\w*\n/, "") + "</code></pre>"; return; }
+      let lista = null;
+      let paragrafo = [];
+      const fecharParagrafo = () => { if (paragrafo.length) { html += "<p>" + paragrafo.join("<br>") + "</p>"; paragrafo = []; } };
+      const fecharLista = () => { if (lista) { html += "</" + lista + ">"; lista = null; } };
+      for (const linha of bloco.split("\n")) {
+        const item = linha.match(/^\s*(?:[-*•]|(\d+)[.)])\s+(.*)$/);
+        if (item) {
+          fecharParagrafo();
+          const tipo = item[1] ? "ol" : "ul";
+          if (lista !== tipo) { fecharLista(); html += "<" + tipo + ">"; lista = tipo; }
+          html += "<li>" + emLinha(item[2]) + "</li>";
+        } else if (/^#{1,4}\s+/.test(linha)) {
+          fecharParagrafo(); fecharLista();
+          html += '<span class="titulo">' + emLinha(linha.replace(/^#+\s+/, "")) + "</span>";
+        } else if (!linha.trim()) {
+          fecharParagrafo(); fecharLista();
+        } else {
+          fecharLista();
+          paragrafo.push(emLinha(linha));
+        }
+      }
+      fecharParagrafo(); fecharLista();
+    });
+    return html;
+  }
+  function escrever(parte, texto) {
+    parte._bruto = texto;
+    parte.innerHTML = formatar(texto);
+  }
+
+  function boasVindas() {
+    lista.innerHTML = "";
+    const div = document.createElement("div");
+    div.className = "boas-vindas";
+    div.id = "vazio";
+    div.innerHTML = '<div class="avatar">L</div><h2>Oi, Pedro! 😊</h2><p>Pode escrever, falar com o 🎤 ou escolher uma ideia:</p>';
+    const sugestoes = document.createElement("div");
+    sugestoes.className = "sugestoes";
+    for (const ideia of ["O que está ocupando espaço no meu PC?", "Abre o Spotify", "Desenha uma casa no Paint",
+                         "O que você sabe sobre mim?"]) {
+      const b = document.createElement("button");
+      b.type = "button";
+      b.textContent = ideia;
+      b.addEventListener("click", () => { if (!enviar.disabled) mandar(ideia); });
+      sugestoes.appendChild(b);
+    }
+    div.appendChild(sugestoes);
+    lista.appendChild(div);
+  }
+  boasVindas();
+
   function bolha(classe, texto) {
     document.getElementById("vazio")?.remove();
     const div = document.createElement("div");
     div.className = "msg " + classe;
-    const corpo = document.createElement("span");
-    corpo.className = "corpo";
-    corpo.textContent = texto;
+    const corpo = document.createElement("div");
+    corpo.className = "corpo parte";
+    if (classe.startsWith("lid")) escrever(corpo, texto); else corpo.textContent = texto;
     div.appendChild(corpo);
     lista.appendChild(div);
     rolagem.scrollTop = rolagem.scrollHeight;
@@ -190,7 +346,6 @@
 
   function mostrarErro(texto) { bolha("erro", texto); }
 
-  if (!token) mostrarErro("Abra a Lid pelo iniciar.bat: é ele que cria a senha de acesso desta página.");
 
   async function mandar(texto) {
     pararDeFalar();
@@ -208,6 +363,7 @@
         headers: { "content-type": "application/json", "x-token": token || "" },
         body: JSON.stringify({ texto }),
       });
+      if (r.status === 401) { resposta.remove(); pedirSenha(); return; }
       if (!r.ok) {
         const erro = await r.json().catch(() => ({}));
         resposta.remove();
@@ -228,7 +384,7 @@
           const ev = JSON.parse(parte.slice(6));
           if (ev.tipo === "texto") {
             resposta.classList.remove("pensando");
-            corpo.textContent += ev.texto;
+            escrever(corpo, (corpo._bruto || "") + ev.texto);
           } else if (ev.tipo === "acao") {
             resposta.classList.remove("pensando");
             const acao = document.createElement("span");
@@ -236,7 +392,8 @@
             acao.textContent = ev.texto;
             resposta.insertBefore(acao, corpo.nextSibling);
             // o texto que vier depois da ferramenta continua numa parte nova da bolha
-            const resto = document.createElement("span");
+            const resto = document.createElement("div");
+            resto.className = "parte";
             resposta.insertBefore(resto, acao.nextSibling);
             corpo = resto;
           } else if (ev.tipo === "confirmar") {
@@ -251,9 +408,9 @@
             resposta.classList.remove("pensando");
             // numa recusa, tudo o que apareceu é descartado
             if (ev.recusada) {
-              resposta.querySelectorAll(".acao, span:not(.corpo)").forEach((e) => e.remove());
+              resposta.querySelectorAll(".acao, .confirmar, .parte:not(.corpo)").forEach((e) => e.remove());
               corpo = resposta.querySelector(".corpo");
-              corpo.textContent = ev.texto;
+              escrever(corpo, ev.texto);
             }
             const info = document.createElement("span");
             info.className = "info";
@@ -497,6 +654,7 @@
     const texto = entrada.value.trim();
     if (!texto || enviar.disabled) return;
     entrada.value = "";
+    entrada.style.height = "auto";
     mandar(texto);
   });
 
@@ -511,7 +669,7 @@
     try {
       const r = await fetch("/api/nova", { method: "POST", headers: { "x-token": token || "" } });
       if (!r.ok) throw new Error();
-      lista.innerHTML = '<p class="vazio" id="vazio">Conversa nova! Pode falar 😊</p>';
+      boasVindas();
       gasto.textContent = "Gasto desta conversa: " + dolar(0, 4);
     } catch (e) {
       mostrarErro(SEM_SERVIDOR);
@@ -692,7 +850,81 @@
       mostrarSimulacao((await r.json()).ligada);
     } catch (e) { mostrarErro(SEM_SERVIDOR); }
   });
-  if (token) lerSimulacao();
+  // ---------- senha ao abrir ----------
+  const telaSenha = document.getElementById("entrada-senha");
+  const campoSenha = document.getElementById("senha");
+  const campoSenha2 = document.getElementById("senha-2");
+  const avisoSenha = document.getElementById("aviso-senha");
+  let criandoSenha = false;
+
+  async function pedirSenha() {
+    token = null;
+    try { sessionStorage.removeItem("lid-sessao"); } catch (e) {}
+    telaSenha.hidden = false;
+    avisoSenha.textContent = "";
+    if (!convite) {
+      document.getElementById("texto-senha").textContent = "Abra a Lid pelo iniciar.bat: é ele que cria o endereço certo.";
+      document.getElementById("form-senha").querySelectorAll("input, button").forEach((e) => (e.hidden = true));
+      return;
+    }
+    try {
+      const r = await fetch("/api/senha", { headers: { "x-convite": convite } });
+      if (r.status === 401) {
+        document.getElementById("texto-senha").textContent = "Este endereço é de uma Lid que já fechou. Abra o iniciar.bat de novo.";
+        return;
+      }
+      criandoSenha = !(await r.json()).existe;
+    } catch (e) {
+      avisoSenha.textContent = SEM_SERVIDOR;
+      return;
+    }
+    document.getElementById("titulo-senha").textContent = criandoSenha ? "Vamos criar a senha da Lid" : "Oi, Pedro!";
+    document.getElementById("texto-senha").textContent = criandoSenha
+      ? "Ela vai ser pedida toda vez que você abrir a Lid. Mínimo de 3 caracteres."
+      : "Digite a senha da Lid para entrar.";
+    campoSenha2.hidden = !criandoSenha;
+    document.getElementById("botao-senha").textContent = criandoSenha ? "Criar senha e entrar" : "Entrar";
+    campoSenha.value = ""; campoSenha2.value = "";
+    campoSenha.focus();
+  }
+
+  document.getElementById("form-senha").addEventListener("submit", async (ev) => {
+    ev.preventDefault();
+    if (criandoSenha && campoSenha.value !== campoSenha2.value) {
+      avisoSenha.textContent = "As duas senhas não são iguais.";
+      return;
+    }
+    try {
+      const r = await fetch("/api/entrar", { method: "POST",
+        headers: { "content-type": "application/json", "x-convite": convite || "" },
+        body: JSON.stringify({ senha: campoSenha.value, criar: criandoSenha }) });
+      const dados = await r.json().catch(() => ({}));
+      if (!r.ok) { avisoSenha.textContent = dados.detail || "Não deu certo."; campoSenha.select(); return; }
+      token = dados.sessao;
+      try { sessionStorage.setItem("lid-sessao", token); } catch (e) {}
+      telaSenha.hidden = true;
+      lerSimulacao();
+      entrada.focus();
+    } catch (e) {
+      avisoSenha.textContent = SEM_SERVIDOR;
+    }
+  });
+
+  (async () => {
+    if (token) {
+      try {
+        const r = await fetch("/api/simulacao", { headers: cabecalho() });
+        if (r.ok) { mostrarSimulacao((await r.json()).ligada); return; }
+      } catch (e) { mostrarErro(SEM_SERVIDOR); return; }
+    }
+    pedirSenha();
+  })();
+
+  // a caixa de escrever cresce com o texto
+  entrada.addEventListener("input", () => {
+    entrada.style.height = "auto";
+    entrada.style.height = Math.min(entrada.scrollHeight, 180) + "px";
+  });
   document.getElementById("fechar-registro").addEventListener("click", () => janelaRegistro.close());
 
   document.getElementById("exportar").addEventListener("click", async () => {

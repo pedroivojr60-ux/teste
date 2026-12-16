@@ -19,10 +19,9 @@ PROIBIDOS = {".ssh", ".gnupg", ".aws", ".azure", "id_rsa", "id_ed25519", "login 
              "local state", "web data", ".git-credentials", "credentials", "credentials.json"}
 EXTENSOES_PROIBIDAS = {".pem", ".key", ".pfx", ".p12", ".kdbx", ".ppk"}
 
-# pastas do sistema e de dados de programas: bloqueadas mesmo que alguém libere por engano
-# (AppData guarda logins e senhas salvas dos navegadores e de outros programas)
-PASTAS_DO_SISTEMA = {"appdata", "windows", "program files", "program files (x86)", "programdata",
-                     "$recycle.bin", "system volume information", "recovery", "$windows.~bt"}
+# Bloqueada mesmo com o disco inteiro liberado: AppData guarda os logins e as senhas salvas dos
+# navegadores e de outros programas (o Pedro escolheu liberar o resto, em dez/2026)
+PASTAS_DO_SISTEMA = {"appdata"}
 # arquivos do sistema que ficam soltos na pasta do usuário (o registro do Windows)
 PREFIXOS_PROIBIDOS = (".env", "ntuser", "usrclass")
 
@@ -51,9 +50,9 @@ def _proibido(caminho: Path) -> bool:
 
 
 def _pastas_de_sistema() -> list[Path]:
-    """As pastas de sistema de verdade deste Windows (podem ter outro nome ou estar em outro disco)."""
+    """Onde ficam os dados dos programas neste Windows (podem estar em outro lugar que o padrão)."""
     pastas = []
-    for variavel in ("SystemRoot", "ProgramFiles", "ProgramFiles(x86)", "ProgramData", "APPDATA", "LOCALAPPDATA"):
+    for variavel in ("APPDATA", "LOCALAPPDATA"):
         valor = os.environ.get(variavel)
         if valor:
             pastas.append(Path(valor).resolve())
@@ -71,13 +70,16 @@ def pastas_permitidas() -> list[Path]:
 def caminho_seguro(pedido: str = "") -> Path:
     """Resolve o caminho de verdade (sem '..' nem atalhos) e confere se está numa pasta permitida.
 
-    Um caminho relativo é lido a partir da primeira pasta permitida.
+    Um caminho relativo é lido a partir da pasta de usuário (se ela estiver liberada) ou da
+    primeira pasta permitida.
     """
     permitidas = pastas_permitidas()
     if not permitidas:
         raise ForaDaPasta("Nenhuma pasta permitida existe. Confira dados/config.toml.")
-    bruto = Path(pedido.strip().strip('"')) if pedido and pedido.strip() else Path()
-    alvo = (bruto if bruto.is_absolute() else permitidas[0] / bruto).resolve()
+    casa = Path.home().resolve()
+    base = casa if any(casa == p or casa.is_relative_to(p) for p in permitidas) else permitidas[0]
+    bruto = Path(pedido.strip().strip('"')).expanduser() if pedido and pedido.strip() else Path()
+    alvo = (bruto if bruto.is_absolute() else base / bruto).resolve()
     if not any(alvo == p or alvo.is_relative_to(p) for p in permitidas):
         lista = ", ".join(str(p) for p in permitidas)
         raise ForaDaPasta(f"'{alvo}' está fora das pastas permitidas ({lista}). Não li nada.")
@@ -85,7 +87,7 @@ def caminho_seguro(pedido: str = "") -> Path:
         raise ForaDaPasta(f"'{alvo}' é a pasta da própria Lid. Ela não mexe nos próprios arquivos.")
     if (any(parte.lower() in PASTAS_DO_SISTEMA for parte in alvo.parts)
             or any(alvo == p or alvo.is_relative_to(p) for p in _pastas_de_sistema())):
-        raise ForaDaPasta(f"'{alvo}' é uma pasta do sistema ou de senhas dos programas. A Lid não mexe aí.")
+        raise ForaDaPasta(f"'{alvo}' fica no AppData, onde os programas guardam logins e senhas. A Lid não mexe aí.")
     if _proibido(alvo):
         raise ForaDaPasta(f"'{alvo}' parece guardar senhas ou chaves. A Lid não lê esse tipo de arquivo.")
     return alvo

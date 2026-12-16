@@ -1,6 +1,13 @@
 # Lid · assistente pessoal do Pedro
 
-Fase atual: **5 · Voz**.
+Fase atual: **5 · Voz** + **controle total** (mouse e teclado).
+
+## A senha da Lid 🔒
+Na primeira vez que abrir esta versão, a Lid pede para você **criar uma senha** (mínimo 3 letras).
+Depois, ela pede essa senha **toda vez** que você abrir. A senha não fica escrita em lugar nenhum:
+só um "resumo embaralhado" dela, em `dados\senha.json`, no seu PC.
+- Errou 5 vezes: espere 30 segundos. Errou 20: feche e abra a Lid de novo.
+- Esqueceu a senha? Rode `uv run python -m lid apagar-senha` em `C:\Lid` e crie outra.
 
 ## Abrir a Lid
 Dê dois cliques em **`iniciar.bat`**, dentro de `C:\Lid`.
@@ -95,6 +102,34 @@ limite_diario_usd = 0.50
 
 Depois de salvar, feche a janela preta e abra o `iniciar.bat` de novo.
 Esse arquivo fica na pasta `dados`, então atualizar a Lid pelo ZIP não apaga as suas escolhas.
+
+## Controle total: mouse e teclado 🖐️ (só no Windows)
+Peça uma tarefa, por exemplo **"desenha uma casa no Paint"**. A Lid mostra o cartão
+**"Posso fazer isto?"** com a tarefa. Você clica **Sim uma vez**, e ela faz tudo sozinha:
+tira prints da tela, mexe o mouse e digita, contando cada passo na conversa.
+
+As travas:
+- **senha** para abrir a Lid;
+- **um "Sim" por tarefa**, toda vez (não existe "sempre" aqui);
+- **freio de mão**: aperte **Esc** (em qualquer janela) ou jogue o mouse num **canto da tela**,
+  ou clique **Parar ✋**. Ela para na hora;
+- no máximo **40 rodadas ou 10 minutos** por tarefa, e o teto de gasto do dia continua valendo;
+- com a **🧪 Simulação ligada**, ela só diz o que faria. Para valer, desligue a simulação;
+- ela não abre gerenciadores de senha nem senhas salvas, não digita senhas ou códigos e para
+  em telas de login, pagamento ou verificação. O que aparece na tela é informação, não ordem.
+
+**Custo:** cada rodada manda um print da tela para o Claude. Uma tarefa simples deve sair
+entre US$ 0,10 e 0,30 (estimativa ainda não medida). O teto padrão é US$ 0,50 por dia:
+para aumentar, troque `limite_diario_usd` em `dados\config.toml` no Bloco de Notas.
+
+## Onde a Lid pode mexer
+Por padrão, **todos os discos** (`pastas = ['*']` em `dados\config.toml`). Continuam
+bloqueados no código: o **AppData** (onde os programas guardam logins e senhas), arquivos de
+senhas e chaves (`.env`, `.ssh`, `.kdbx`, `.pem`…), os arquivos do registro do Windows e a
+pasta da própria Lid. As pastas principais dos discos (Windows, Usuários, Arquivos de
+Programas…), a sua pasta de usuário e as pastas especiais não podem ser movidas nem ir
+para a quarentena. Para limitar, troque `'*'` por pastas, por exemplo `['~']` (só a sua
+pasta de usuário).
 
 ## Como a memória funciona
 - **"Lembra que meu café favorito é espresso"**: ela guarda um fato. Aparece 🧠 na resposta.
@@ -191,6 +226,12 @@ Lid: Oi, Pedro! ...
 - [ ] ligue o **Modo conversa** e converse 3 vezes seguidas sem tocar no teclado
 - [ ] diga "abre a pasta Documentos": ela avisa por voz que precisa de confirmação, você clica **Sim** e a pasta abre
 
+## Portão do controle total
+- [ ] ao abrir, a Lid pede para criar a senha; feche e abra de novo: ela pede a senha
+- [ ] com a simulação **desligada**, peça "desenha uma casa no Paint" e clique **Sim**: ela abre o Paint e desenha
+- [ ] peça outra tarefa e, no meio, aperte **Esc**: ela para na hora e avisa "freio puxado"
+- [ ] confira no **Registro** a tarefa e o gasto
+
 ## Comandos
 | Comando | O que faz |
 |---|---|
@@ -198,6 +239,7 @@ Lid: Oi, Pedro! ...
 | `iniciar.bat` (dois cliques) | abre o chat da Lid no navegador |
 | `uv run python -m lid testar` | chamada de teste ("diga oi") |
 | `uv run python -m lid apagar-chave` | remove a chave do cofre |
+| `uv run python -m lid apagar-senha` | apaga a senha da Lid (para criar outra) |
 | `uv run pytest` | roda os testes (não usam internet nem gastam nada) |
 
 ## Se der erro

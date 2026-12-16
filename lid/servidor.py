@@ -21,13 +21,17 @@ from fastapi import FastAPI, Header, HTTPException
 from fastapi.responses import FileResponse, JSONResponse, StreamingResponse
 from pydantic import BaseModel
 
-from lid import acoes, cerebro, cofre, config, erros, ferramentas, gate, maos, memoria, persona
+from lid import acoes, cerebro, cofre, config, controle, erros, ferramentas, gate, maos, memoria, persona, senha
 
 ENDERECO = "127.0.0.1"
 PORTA = 8765
 PAGINA = Path(__file__).parent / "web" / "index.html"
 
+# convite: vai no endereço que o iniciar.bat abre e só serve para chegar na tela da senha
 TOKEN = secrets.token_urlsafe(24)
+# quem acertou a senha ganha uma sessão (vale até fechar a Lid)
+SESSOES: set[str] = set()
+FALHAS = {"seguidas": 0, "total": 0, "espera_ate": 0.0}
 app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None)
 
 
@@ -82,8 +86,52 @@ ESPERA_CONFIRMACAO = 300   # segundos; sem clique, conta como "não"
 
 
 def _checar(token: str | None) -> None:
-    if not secrets.compare_digest(token or "", TOKEN):
-        raise HTTPException(401, "Token inválido. Abra a Lid pelo iniciar.bat.")
+    if not token or not any(secrets.compare_digest(token, s) for s in SESSOES):
+        raise HTTPException(401, "Digite a senha da Lid de novo (a sessão acabou ou a Lid foi reaberta).")
+
+
+def _checar_convite(convite: str | None) -> None:
+    if not secrets.compare_digest(convite or "", TOKEN):
+        raise HTTPException(401, "Abra a Lid pelo iniciar.bat: é ele que cria o endereço certo.")
+
+
+class Entrar(BaseModel):
+    senha: str
+    criar: bool = False
+
+
+@app.get("/api/senha")
+def estado_senha(x_convite: str | None = Header(None)) -> dict:
+    _checar_convite(x_convite)
+    return {"existe": senha.existe()}
+
+
+@app.post("/api/entrar")
+def entrar(pedido: Entrar, x_convite: str | None = Header(None)) -> dict:
+    _checar_convite(x_convite)
+    agora = time.monotonic()
+    if FALHAS["total"] >= 20:
+        raise HTTPException(429, "Senha errada vezes demais. Feche a janela preta e abra o iniciar.bat de novo.")
+    if agora < FALHAS["espera_ate"]:
+        raise HTTPException(429, f"Muitas tentativas. Espere {int(FALHAS['espera_ate'] - agora) + 1} segundos.")
+    if pedido.criar:
+        try:
+            senha.criar(pedido.senha)
+        except ValueError as e:
+            raise HTTPException(400, str(e)) from None
+        gate.registrar({"ferramenta": "-", "risco": "-", "acao": "Senha da Lid criada", "resultado": "ok"})
+    elif not senha.confere(pedido.senha):
+        FALHAS["seguidas"] += 1
+        FALHAS["total"] += 1
+        if FALHAS["seguidas"] >= 5:
+            FALHAS["espera_ate"] = agora + 30
+            FALHAS["seguidas"] = 0
+        gate.registrar({"ferramenta": "-", "risco": "-", "acao": "Tentativa de entrar", "resultado": "senha errada"})
+        raise HTTPException(401, "Senha errada.")
+    FALHAS["seguidas"] = 0
+    sessao = secrets.token_urlsafe(24)
+    SESSOES.add(sessao)
+    return {"sessao": sessao}
 
 
 def _evento(dados: dict) -> str:
@@ -123,6 +171,8 @@ def _trabalhar(texto: str, fila: queue.Queue) -> None:
             return ferramentas.executar(nome, entrada, confirmar, conversa.sempre,
                                         ajustes["limite_diario_usd"])
 
+        antes = gate.gasto_hoje()
+        controle.AVISAR = lambda frase: fila.put({"tipo": "acao", "texto": frase})
         # as lembranças vão junto da mensagem, como dado, sem mexer no prompt de sistema
         pergunta = {"role": "user", "content": [
             {"type": "text", "text": memoria.contexto(texto, conversa.sessao)},
@@ -138,6 +188,8 @@ def _trabalhar(texto: str, fila: queue.Queue) -> None:
             else:
                 resposta = item
         gate.somar_gasto(resposta.custo_usd)
+        # o modo controle total soma o gasto dele direto no dia: entra no custo desta resposta também
+        resposta.custo_usd = max(resposta.custo_usd, gate.gasto_hoje() - antes)
         conversa.custo_total += resposta.custo_usd
         # uma resposta recusada ou parada não entra no histórico, nem a pergunta que a causou
         if not (resposta.recusada or resposta.parada):

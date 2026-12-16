@@ -4,7 +4,7 @@ A lista é sempre a mesma, na mesma ordem: mudar no meio da conversa quebra o ca
 """
 from collections.abc import Callable
 
-from lid import acoes, gate, maos, memoria
+from lid import acoes, controle, gate, maos, memoria
 from lid.gate import Ferramenta, Risco
 
 TIPOS = {"string": str, "boolean": bool}
@@ -153,6 +153,19 @@ REGISTRO: list[Ferramenta] = [
         _esquema({"nome": _texto("Nome do programa como aparece no menu Iniciar.")}, ["nome"]),
         acoes.abrir_programa, acoes.frase_abrir_programa, validar=acoes.validar_abrir_programa,
         mexe_no_pc=True, chave_sempre=acoes.chave_programa),
+    Ferramenta(
+        "controlar_computador", Risco.VERMELHO,
+        "Modo controle total: você vê a tela e usa o mouse e o teclado do Pedro para fazer uma tarefa "
+        "que precisa de cliques (ex.: desenhar no Paint, mexer num programa, preencher algo numa janela). "
+        "Descreva a tarefa inteira, clara e completa, em 'tarefa'. O Pedro aprova UMA vez por tarefa. "
+        "Use só quando as outras ferramentas não resolvem. Nunca para senhas, logins, pagamentos ou "
+        "códigos de verificação.",
+        _esquema({"tarefa": _texto("A tarefa completa, ex.: 'Abrir o Paint e desenhar uma casa com telhado "
+                                   "vermelho, uma porta e duas janelas'.")}, ["tarefa"]),
+        lambda tarefa: controle.executar_tarefa(tarefa),
+        lambda tarefa: (f"Usar o mouse e o teclado para: {tarefa}. Até {controle.MAX_PASSOS} rodadas ou "
+                        f"{controle.TEMPO_MAXIMO // 60} minutos. Freio: Esc ou mouse num canto da tela"),
+        validar=lambda tarefa: controle.disponivel(), mexe_no_pc=True),
 ]
 
 POR_NOME = {f.nome: f for f in REGISTRO}
@@ -164,7 +177,8 @@ FERRAMENTAS = [{"name": f.nome, "description": f.descricao, "input_schema": f.es
 ICONES = {"lembrar": "🧠", "esquecer": "🧹", "buscar_memoria": "🔎", "ver_registro": "📋",
           "criar_pasta": "📁", "criar_nota": "📝", "mover": "📦", "mandar_para_quarentena": "🗃️",
           "ver_quarentena": "🗃️", "restaurar": "↩️",
-          "abrir_arquivo": "📂", "listar_programas": "🧩", "abrir_programa": "🚀"}
+          "abrir_arquivo": "📂", "listar_programas": "🧩", "abrir_programa": "🚀",
+          "controlar_computador": "🖐️"}
 
 
 def _frase_segura(f: Ferramenta, args: dict) -> str:

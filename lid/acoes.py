@@ -39,6 +39,9 @@ PASTAS_ESPECIAIS = {"desktop", "documents", "downloads", "pictures", "videos", "
 def _nao_e_raiz(caminho: Path) -> None:
     if caminho in maos.pastas_permitidas():
         raise AcaoInvalida(f"'{caminho}' é uma das pastas liberadas inteira. A Lid não mexe nela como um todo.")
+    if caminho == Path.home().resolve() or (caminho.parent == Path(caminho.anchor) and caminho.is_dir()):
+        raise AcaoInvalida(f"'{caminho}' é uma pasta principal do disco (como Windows, Usuários ou "
+                           "Arquivos de Programas). A Lid mexe dentro dela, mas não move nem tira ela do lugar.")
     if caminho.parent == Path.home().resolve() and caminho.name.lower() in PASTAS_ESPECIAIS:
         raise AcaoInvalida(f"'{caminho}' é uma pasta especial do Windows. A Lid mexe dentro dela, "
                            "mas não move nem tira ela do lugar.")

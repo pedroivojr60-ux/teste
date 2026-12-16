@@ -54,7 +54,7 @@ def custo(modelo: str, tokens_entrada: int, tokens_saida: int,
 
 def _custo_da_resposta(resposta) -> tuple[int, int, float]:
     """Soma todas as tentativas (a do modelo que recusou e a do reserva, se houve)."""
-    tentativas = resposta.usage.iterations or [resposta.usage]
+    tentativas = getattr(resposta.usage, "iterations", None) or [resposta.usage]
     entrada = saida = 0
     gasto = 0.0
     for t in tentativas:
