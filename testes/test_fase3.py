@@ -167,10 +167,10 @@ def test_pasta_fora_vira_aviso_e_fica_no_registro(pastas):
 def test_ferramentas_de_leitura_sao_verdes():
     for nome in ("listar_pasta", "espaco_em_disco", "programas_abertos", "uso_do_computador", "ver_registro"):
         assert ferramentas.POR_NOME[nome].risco is Risco.VERDE
-    # nenhuma ferramenta desta fase muda arquivos
-    assert {f.nome for f in ferramentas.REGISTRO} == {
-        "lembrar", "esquecer", "buscar_memoria", "listar_pasta", "espaco_em_disco",
-        "programas_abertos", "uso_do_computador", "ver_registro"}
+    # toda ferramenta que mexe no computador pede confirmação (nenhuma é verde)
+    for f in ferramentas.REGISTRO:
+        if f.mexe_no_pc:
+            assert f.risco is not Risco.VERDE and f.validar is not None
 
 
 # ---------- cérebro para no meio ----------

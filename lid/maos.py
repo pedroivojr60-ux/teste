@@ -11,7 +11,7 @@ from pathlib import Path
 
 import psutil
 
-from lid import config, gate
+from lid import config, gate, memoria
 
 # nomes que a Lid nunca lê nem lista, mesmo dentro de uma pasta permitida
 PROIBIDOS = {".ssh", ".gnupg", ".aws", ".azure", "id_rsa", "id_ed25519", "login data", "cookies",
@@ -26,6 +26,10 @@ LIMITE_ARQUIVOS = 200_000
 LIMITE_SEGUNDOS = 60
 
 
+# a pasta da própria Lid (código, memória, registro, quarentena): ela nunca lê nem mexe aqui
+RAIZ_LID = Path(__file__).resolve().parent.parent
+
+
 class ForaDaPasta(Exception):
     pass
 
@@ -36,6 +40,10 @@ def _proibido(caminho: Path) -> bool:
         if nome in PROIBIDOS or nome.startswith(".env"):
             return True
     return caminho.suffix.lower() in EXTENSOES_PROIBIDAS
+
+
+def memoria_pasta() -> Path:
+    return memoria.PASTA_DADOS.resolve()
 
 
 def pastas_permitidas() -> list[Path]:
@@ -55,6 +63,8 @@ def caminho_seguro(pedido: str = "") -> Path:
     if not any(alvo == p or alvo.is_relative_to(p) for p in permitidas):
         lista = ", ".join(str(p) for p in permitidas)
         raise ForaDaPasta(f"'{alvo}' está fora das pastas permitidas ({lista}). Não li nada.")
+    if alvo == RAIZ_LID or alvo.is_relative_to(RAIZ_LID) or alvo.is_relative_to(memoria_pasta()):
+        raise ForaDaPasta(f"'{alvo}' é a pasta da própria Lid. Ela não mexe nos próprios arquivos.")
     if _proibido(alvo):
         raise ForaDaPasta(f"'{alvo}' parece guardar senhas ou chaves. A Lid não lê esse tipo de arquivo.")
     return alvo

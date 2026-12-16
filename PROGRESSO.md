@@ -35,14 +35,23 @@
 
 **Pendente:** reduzir o tamanho do bloco de memória quando houver muitos fatos (hoje vão até 100 por mensagem).
 
-## Fase 3 · Mãos que só leem (aguardando o portão)
+## Fase 3 · Mãos que só leem (portão passou em dez/2026)
 **Pronto:** portão de risco no código (`lid/gate.py`, Apêndice B): toda ferramenta tem cor (V só lê, A muda algo que dá para desfazer, R sem volta) e quem confirma é o Pedro, com um clique na página; registro de tudo em `dados/auditoria.jsonl`, só acrescentando; teto de gasto diário (`dados/gasto.json`, padrão US$ 0,50); botão **Parar ✋** e tecla Esc que interrompem a resposta e as ferramentas no meio; ferramentas de leitura: listar pasta, o que ocupa espaço (só mostra), programas abertos, uso do computador e ver o registro; pastas permitidas em `dados/config.toml` (padrão: Downloads), com o caminho real conferido (sem `..` nem atalhos para fora) e bloqueio de `.env`, `.ssh`, chaves e dados do navegador; painel **Registro** na página; `esquecer` virou amarelo e pede confirmação.
 
 **Testado e funcionou (no computador da nuvem):** 55 testes automáticos (26 novos): caminhos proibidos recusados (`..`, absoluto fora, `.env`, `.ssh`, atalho para fora), espaço sem apagar nada, cores do portão (verde direto, amarelo com "sempre", vermelho toda vez), teto diário, registro só acrescentando, Parar no meio da varredura, do texto (pelo SDK com API simulada) e do servidor, e o cartão de confirmação esperando o clique. Num navegador de teste: o botão Parar e o Esc pararam a resposta, o cartão apareceu e o "Sim" funcionou, e o Registro mostrou tudo.
 
-**Ainda não testado:** no Windows de verdade (caminhos `C:\`, pasta Downloads, `psutil` lendo os programas) e o Claude de verdade escolhendo as ferramentas. Isso é o portão.
+**Testado pelo Pedro no Windows:** o portão da Fase 3 com o Claude de verdade ("deu certo"), depois de aprovar a instalação do `psutil`.
 
 **Escolhas:** nenhuma ferramenta desta fase muda arquivos. O "sim, sempre" vale só até fechar a Lid. Sem clique em 5 minutos, a confirmação conta como "não". Ao apertar Parar, a resposta pela metade não entra no histórico, e o custo dela é aproximado (a API só conta a saída no fim).
 
 **Pendente para a Fase 4:** ações amarelas e vermelhas de verdade (mover para a quarentena, criar arquivos), modo simulação e perfil separado do navegador.
+
+## Fase 4 · Mãos que agem (aguardando o portão)
+**Pronto:** ferramentas que mexem em arquivos (`lid/acoes.py`), todas só dentro das pastas liberadas: criar pasta (A), criar nota `.txt`/`.md` (A), mover/renomear (A), mandar para a quarentena (R) e restaurar (A), mais ver a quarentena (V). Nunca sobrescreve; "apagar" é mover para `dados/quarentena` com a origem anotada; o resultado de cada ação é conferido depois (o arquivo existe mesmo? saiu mesmo do lugar?). Os caminhos são conferidos **antes** de perguntar ao Pedro, então ele só confirma o que dá para fazer, vendo o caminho real (e o tamanho, na quarentena). Modo simulação, começando ligado, com botão no topo da página. A pasta da própria Lid ficou bloqueada. Painel Registro com a lista da quarentena e o botão Restaurar.
+
+**Testado e funcionou (no computador da nuvem):** 67 testes automáticos (12 novos): simulação sem mexer em nada, criar e conferir conteúdo, nunca sobrescrever, só `.txt`/`.md`, renomear e mover para dentro, "não" não mexe, caminhos fora (origem, destino e `..`) recusados sem perguntar, pasta liberada inteira e pasta da Lid protegidas, quarentena pedindo toda vez (o "sempre" não vale), restaurar sem sobrescrever e sem aceitar caminho no código, Parar antes de agir. No navegador de teste: simulação, desligar com aviso, cartão vermelho só com Sim/Não, quarentena e Restaurar.
+
+**Ainda não testado:** no Windows de verdade e com o Claude de verdade. Isso é o portão.
+
+**Escolhas:** ficaram de fora, por enquanto, abrir programas, baixar arquivos, mexer no navegador e enviar mensagens (o perfil separado do navegador entra quando houver ação no navegador). A quarentena não se esvazia sozinha: só o Pedro apaga de verdade, pelo Explorador de Arquivos, na pasta `dados\quarentena`.
 

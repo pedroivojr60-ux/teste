@@ -20,7 +20,8 @@ def _padrao() -> str:
     return f"""\
 # Configuração da Lid. Depois de mudar, feche a janela preta e abra o iniciar.bat de novo.
 
-# Pastas que a Lid pode LER (ela nunca lê fora delas, e nunca apaga nem muda nada).
+# Pastas que a Lid pode usar. Fora delas, ela não lê nem mexe em nada.
+# Dentro delas, ela lê; e só cria, move ou manda para a quarentena com o seu "sim" na tela.
 # Use aspas simples. Exemplo com duas pastas:
 # pastas = ['C:\\Users\\Pedro\\Downloads', 'C:\\Users\\Pedro\\Documents']
 pastas = ['{pasta}']

@@ -1,0 +1,155 @@
+"""Testes da Fase 4 (mãos que agem): criar, mover, quarentena, restaurar, simulação e confirmação."""
+import json
+
+import pytest
+from fastapi.testclient import TestClient
+
+from lid import acoes, ferramentas, gate, maos, servidor
+
+
+@pytest.fixture
+def pasta(dados_temporarios):
+    p = dados_temporarios["permitida"]
+    (p / "fotos").mkdir()
+    (p / "fotos" / "praia.jpg").write_bytes(b"x" * 2048)
+    (p / "nota.txt").write_text("antiga", encoding="utf-8")
+    return p
+
+
+@pytest.fixture
+def de_verdade():
+    gate.mudar_simulacao(False)
+
+
+def _executar(nome, entrada, resposta="sim", sempre=None):
+    perguntas = []
+    r = ferramentas.executar(nome, entrada, lambda texto, risco: perguntas.append((texto, risco)) or resposta,
+                             set() if sempre is None else sempre, 0.50)
+    return r, perguntas
+
+
+# ---------- simulação ----------
+
+def test_simulacao_comeca_ligada_e_nao_mexe_em_nada(pasta):
+    assert gate.simulacao()
+    (resultado, frase), perguntas = _executar("criar_pasta", {"caminho": "nova"})
+    assert resultado.startswith("SIMULAÇÃO") and frase.startswith("🧪") and perguntas == []
+    assert not (pasta / "nova").exists()
+    (resultado, _), _ = _executar("mandar_para_quarentena", {"caminho": "fotos"})
+    assert resultado.startswith("SIMULAÇÃO") and (pasta / "fotos" / "praia.jpg").exists()
+    assert gate.ler_registro()[0]["resultado"] == "simulado"
+
+
+def test_simulacao_ainda_confere_o_caminho(pasta, tmp_path):
+    (resultado, _), perguntas = _executar("criar_pasta", {"caminho": str(tmp_path / "fora")})
+    assert "fora das pastas permitidas" in resultado and perguntas == []
+
+
+# ---------- de verdade ----------
+
+def test_criar_pasta_e_nota(pasta, de_verdade):
+    (resultado, frase), perguntas = _executar("criar_pasta", {"caminho": "Compras"})
+    assert (pasta / "Compras").is_dir() and frase.startswith("📁")
+    assert perguntas == [(f"Criar a pasta '{pasta / 'Compras'}'", gate.Risco.AMARELO)]
+    (resultado, _), perguntas = _executar("criar_nota", {"caminho": "Compras/lista.txt", "texto": "pão\nleite"})
+    assert (pasta / "Compras" / "lista.txt").read_text(encoding="utf-8") == "pão\nleite"
+    assert "pão" in perguntas[0][0]
+
+
+def test_nunca_sobrescreve(pasta, de_verdade):
+    (resultado, _), perguntas = _executar("criar_nota", {"caminho": "nota.txt", "texto": "nova"})
+    assert "Já existe" in resultado and perguntas == []       # nem chega a perguntar
+    assert (pasta / "nota.txt").read_text(encoding="utf-8") == "antiga"
+    (resultado, _), _ = _executar("mover", {"origem": "fotos/praia.jpg", "destino": "nota.txt"})
+    assert "Já existe" in resultado and (pasta / "fotos" / "praia.jpg").exists()
+
+
+def test_nota_so_de_texto(pasta, de_verdade):
+    (resultado, _), _ = _executar("criar_nota", {"caminho": "script.bat", "texto": "del *"})
+    assert ".txt ou .md" in resultado and not (pasta / "script.bat").exists()
+
+
+def test_mover_renomear_e_para_dentro(pasta, de_verdade):
+    (_, _), perguntas = _executar("mover", {"origem": "nota.txt", "destino": "nota velha.txt"})
+    assert perguntas[0][0].startswith("Renomear") and (pasta / "nota velha.txt").exists()
+    (_, _), perguntas = _executar("mover", {"origem": "nota velha.txt", "destino": "fotos"})
+    assert perguntas[0][0].startswith("Mover") and (pasta / "fotos" / "nota velha.txt").exists()
+    (resultado, _), _ = _executar("mover", {"origem": "fotos", "destino": "fotos/sub"})
+    assert "dentro dela mesma" in resultado
+
+
+def test_nao_confirmado_nao_mexe(pasta, de_verdade):
+    (resultado, frase), _ = _executar("mover", {"origem": "nota.txt", "destino": "outra.txt"}, resposta="nao")
+    assert "não confirmou" in resultado and (pasta / "nota.txt").exists() and not (pasta / "outra.txt").exists()
+
+
+def test_nao_mexe_fora_nem_na_pasta_inteira_nem_na_lid(pasta, de_verdade, tmp_path):
+    (tmp_path / "fora.txt").write_text("x", encoding="utf-8")
+    for entrada in ({"origem": str(tmp_path / "fora.txt"), "destino": "fora.txt"},
+                    {"origem": "nota.txt", "destino": str(tmp_path / "nota.txt")},
+                    {"origem": "nota.txt", "destino": "../nota.txt"}):
+        (resultado, _), perguntas = _executar("mover", entrada)
+        assert "fora das pastas permitidas" in resultado and perguntas == []
+    (resultado, _), _ = _executar("mandar_para_quarentena", {"caminho": str(pasta)})
+    assert "pastas liberadas inteira" in resultado and pasta.exists()
+    with pytest.raises(maos.ForaDaPasta):
+        maos.caminho_seguro(str(maos.RAIZ_LID / "lid" / "gate.py"))
+
+
+def test_quarentena_pede_toda_vez_e_restaura(pasta, de_verdade):
+    sempre = set()
+    (resultado, frase), perguntas = _executar("mandar_para_quarentena", {"caminho": "fotos"},
+                                              resposta="sempre", sempre=sempre)
+    texto, risco = perguntas[0]
+    assert risco is gate.Risco.VERMELHO and "2.0 KB" in texto and "restaurar" in texto
+    assert not (pasta / "fotos").exists() and sempre == set()
+    itens = acoes.listar_quarentena()
+    assert len(itens) == 1 and itens[0]["origem"] == str(pasta / "fotos")
+    assert (acoes._pasta_quarentena() / itens[0]["id"] / "item" / "praia.jpg").exists()   # nada foi apagado
+
+    # o "sempre" não vale para vermelho: pergunta de novo
+    (_, _), perguntas = _executar("mandar_para_quarentena", {"caminho": "nota.txt"}, sempre=sempre)
+    assert len(perguntas) == 1
+
+    (resultado, frase), _ = _executar("restaurar", {"id": itens[0]["id"]})
+    assert (pasta / "fotos" / "praia.jpg").exists() and frase.startswith("↩️")
+    (resultado, _), _ = _executar("restaurar", {"id": itens[0]["id"]})
+    assert "já foi restaurado" in resultado
+
+
+def test_restaurar_nao_sobrescreve_e_nao_aceita_caminho(pasta, de_verdade):
+    _executar("mandar_para_quarentena", {"caminho": "nota.txt"})
+    (pasta / "nota.txt").write_text("outra", encoding="utf-8")
+    ident = acoes.listar_quarentena()[0]["id"]
+    (resultado, _), _ = _executar("restaurar", {"id": ident})
+    assert "Já existe" in resultado and (pasta / "nota.txt").read_text(encoding="utf-8") == "outra"
+    (resultado, _), _ = _executar("restaurar", {"id": "../../segredo"})
+    assert "inválido" in resultado
+
+
+def test_parar_antes_de_agir(pasta, de_verdade):
+    gate.PARADO.set()
+    (resultado, _), _ = _executar("criar_pasta", {"caminho": "nova"})
+    assert resultado == "Parado pelo Pedro." and not (pasta / "nova").exists()
+
+
+# ---------- servidor ----------
+
+CAB = {"x-token": servidor.TOKEN}
+
+
+def test_servidor_simulacao_e_quarentena(pasta):
+    cliente = TestClient(servidor.app)
+    assert cliente.get("/api/simulacao", headers=CAB).json() == {"ligada": True}
+    assert cliente.post("/api/simulacao", json={"ligada": False}).status_code == 401
+    assert cliente.post("/api/simulacao", json={"ligada": False}, headers=CAB).json() == {"ligada": False}
+    assert gate.ler_registro()[0]["acao"] == "Modo simulação desligado"
+
+    _executar("mandar_para_quarentena", {"caminho": "nota.txt"})
+    itens = cliente.get("/api/quarentena", headers=CAB).json()["itens"]
+    assert itens[0]["nome"] == "nota.txt"
+    r = cliente.post("/api/quarentena/restaurar", json={"id": itens[0]["id"]}, headers=CAB)
+    assert r.status_code == 200 and (pasta / "nota.txt").exists()
+    r = cliente.post("/api/quarentena/restaurar", json={"id": itens[0]["id"]}, headers=CAB)
+    assert r.status_code == 400 and "já foi restaurado" in r.json()["detail"]
+    assert json.loads((gate._log()).read_text(encoding="utf-8").splitlines()[-1])["ferramenta"] == "restaurar (painel)"

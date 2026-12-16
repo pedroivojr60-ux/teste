@@ -30,6 +30,10 @@ class Ferramenta:
     esquema: dict
     executar: Callable[..., Any]
     frase: Callable[..., str]          # descreve a ação em português claro, com os valores reais
+    # confere os argumentos ANTES de perguntar à pessoa (ex.: caminho fora da pasta); levanta erro se não der
+    validar: Callable[..., None] | None = None
+    # mexe em arquivos do computador: no modo simulação, só diz o que faria
+    mexe_no_pc: bool = False
 
 
 class Parado(Exception):
@@ -78,6 +82,26 @@ def ler_registro(dia: str | None = None, limite: int = 200) -> list[dict]:
     return eventos[::-1][:limite]
 
 
+def _estado():
+    return memoria.PASTA_DADOS / "estado.json"
+
+
+def simulacao() -> bool:
+    """Modo simulação: ações amarelas e vermelhas só dizem o que fariam. Começa LIGADO."""
+    try:
+        return bool(json.loads(_estado().read_text(encoding="utf-8")).get("simulacao", True))
+    except (FileNotFoundError, json.JSONDecodeError):
+        return True
+
+
+def mudar_simulacao(ligada: bool) -> None:
+    arquivo = _estado()
+    arquivo.parent.mkdir(parents=True, exist_ok=True)
+    arquivo.write_text(json.dumps({"simulacao": ligada}), encoding="utf-8")
+    registrar({"ferramenta": "-", "risco": "-", "acao": "Modo simulação " + ("ligado" if ligada else "desligado"),
+               "resultado": "ok"})
+
+
 def gasto_hoje() -> float:
     try:
         dados = json.loads(_gasto().read_text(encoding="utf-8"))
@@ -103,9 +127,19 @@ def rodar(f: Ferramenta, args: dict, confirmar: Confirmar, sempre: set[str], lim
     if gasto_hoje() >= limite_usd:
         return {"ok": False, "motivo": "limite diário de gasto atingido"}
     try:
+        if f.validar:
+            f.validar(**args)
         texto = f.frase(**args)
     except TypeError as e:                       # argumentos errados vindos do modelo
         return {"ok": False, "motivo": f"argumentos inválidos: {e}"}
+    except Exception as e:                       # ex.: caminho fora da pasta: nem pergunta
+        registrar({"ferramenta": f.nome, "risco": f.risco.value, "acao": f.nome, "resultado": str(e)})
+        return {"ok": False, "motivo": str(e)}
+    if f.mexe_no_pc and simulacao():
+        registrar({"ferramenta": f.nome, "risco": f.risco.value, "acao": texto, "resultado": "simulado"})
+        return {"ok": True, "simulado": True,
+                "saida": f"SIMULAÇÃO (nada foi feito): eu faria isto → {texto}. "
+                         "Para fazer de verdade, o Pedro desliga o modo simulação no topo da página."}
     precisa = f.risco is Risco.VERMELHO or (f.risco is Risco.AMARELO and f.nome not in sempre)
     if precisa:
         resposta = confirmar(texto, f.risco)

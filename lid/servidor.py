@@ -19,7 +19,7 @@ from fastapi import FastAPI, Header, HTTPException
 from fastapi.responses import FileResponse, JSONResponse, StreamingResponse
 from pydantic import BaseModel
 
-from lid import cerebro, cofre, config, erros, ferramentas, gate, memoria, persona
+from lid import acoes, cerebro, cofre, config, erros, ferramentas, gate, maos, memoria, persona
 
 ENDERECO = "127.0.0.1"
 PORTA = 8765
@@ -66,6 +66,14 @@ class Periodo(BaseModel):
 class Resposta(BaseModel):
     id: str
     resposta: str
+
+
+class Simulacao(BaseModel):
+    ligada: bool
+
+
+class Restaurar(BaseModel):
+    id: str
 
 
 ESPERA_CONFIRMACAO = 300   # segundos; sem clique, conta como "não"
@@ -205,6 +213,40 @@ def registro(dia: str = "", x_token: str | None = Header(None)) -> dict:
         raise HTTPException(400, "Data inválida.")
     return {"eventos": gate.ler_registro(dia or None), "arquivo": str(memoria.PASTA_DADOS / "auditoria.jsonl"),
             "gasto_hoje": gate.gasto_hoje()}
+
+
+@app.get("/api/simulacao")
+def ver_simulacao(x_token: str | None = Header(None)) -> dict:
+    _checar(x_token)
+    return {"ligada": gate.simulacao()}
+
+
+@app.post("/api/simulacao")
+def mudar_simulacao(pedido: Simulacao, x_token: str | None = Header(None)) -> dict:
+    _checar(x_token)
+    gate.mudar_simulacao(pedido.ligada)
+    return {"ligada": gate.simulacao()}
+
+
+@app.get("/api/quarentena")
+def ver_quarentena(x_token: str | None = Header(None)) -> dict:
+    _checar(x_token)
+    return {"itens": acoes.listar_quarentena(), "pasta": str(memoria.PASTA_DADOS / "quarentena")}
+
+
+@app.post("/api/quarentena/restaurar")
+def restaurar(pedido: Restaurar, x_token: str | None = Header(None)) -> dict:
+    """O Pedro clicou em Restaurar no painel (e confirmou na página): é ação dele, não da Lid."""
+    _checar(x_token)
+    try:
+        texto = acoes.restaurar(pedido.id)
+    except (acoes.AcaoInvalida, maos.ForaDaPasta, config.ConfigErrada, OSError) as e:
+        gate.registrar({"ferramenta": "restaurar (painel)", "risco": "A", "acao": f"Restaurar {pedido.id}",
+                        "resultado": str(e)})
+        raise HTTPException(400, str(e)) from None
+    gate.registrar({"ferramenta": "restaurar (painel)", "risco": "A", "acao": f"Restaurar {pedido.id}",
+                    "resultado": "ok"})
+    return {"texto": texto}
 
 
 @app.get("/api/config")

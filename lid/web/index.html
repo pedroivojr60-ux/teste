@@ -27,7 +27,10 @@
     display: flex; align-items: center; gap: 12px; padding: 12px 16px;
     border-bottom: 1px solid var(--borda); background: var(--cartao);
   }
+  header { flex-wrap: wrap; }
   header h1 { margin: 0; font-size: 20px; }
+  #simulacao.ligada { border-color: var(--destaque); color: var(--destaque); }
+  #simulacao.desligada { border-color: var(--erro); color: var(--erro); }
   header .gasto { margin-left: auto; color: var(--suave); font-size: 14px; }
   button {
     font: inherit; border: 1px solid var(--borda); background: var(--cartao); color: var(--texto);
@@ -88,6 +91,7 @@
   <button id="nova" type="button">Nova conversa</button>
   <button id="abrir-memoria" type="button">Memória</button>
   <button id="abrir-registro" type="button">Registro</button>
+  <button id="simulacao" type="button" title="No modo simulação, a Lid só diz o que faria nos seus arquivos">🧪 Simulação…</button>
   <span class="gasto" id="gasto">Gasto desta conversa: US$ 0,0000</span>
 </header>
 <main id="rolagem">
@@ -115,7 +119,10 @@
   <p class="dica">Toda ferramenta que a Lid usa fica anotada aqui, e ninguém apaga: <span id="arquivo-registro"></span></p>
   <div class="linha"><label>Dia <input type="date" id="registro-dia"></label><span class="dica" id="gasto-hoje"></span></div>
   <div id="lista-registro"></div>
-  <p class="dica" style="margin-top:12px">Pastas que a Lid pode ler: <span id="pastas"></span><br>Para mudar, edite <span id="arquivo-config"></span> e abra a Lid de novo.</p>
+  <h3>Quarentena</h3>
+  <p class="dica">O que a Lid "apagou" fica guardado aqui, e você pode devolver para o lugar: <span id="pasta-quarentena"></span></p>
+  <div id="lista-quarentena"></div>
+  <p class="dica" style="margin-top:12px">Pastas que a Lid pode usar: <span id="pastas"></span><br>Para mudar, edite <span id="arquivo-config"></span> e abra a Lid de novo.</p>
 </dialog>
 <form id="form">
   <div class="caixa">
@@ -257,7 +264,7 @@
     cartao.className = "confirmar " + ev.risco;
     cartao.dataset.id = ev.id;
     const p = document.createElement("p");
-    p.textContent = (ev.risco === "R" ? "⚠️ Ação sem volta. " : "") + "Posso fazer isto? " + ev.texto;
+    p.textContent = (ev.risco === "R" ? "⚠️ Ação importante (pergunto toda vez). " : "") + "Posso fazer isto? " + ev.texto;
     const linha = document.createElement("span");
     linha.className = "linha";
     const opcoes = [["sim", "Sim"], ...(ev.sempre ? [["sempre", "Sim, e não pergunte de novo até fechar a Lid"]] : []), ["nao", "Não"]];
@@ -435,6 +442,65 @@
     carregarRegistro();
   });
   campoDia.addEventListener("change", carregarRegistro);
+
+  async function carregarQuarentena() {
+    const alvo = document.getElementById("lista-quarentena");
+    try {
+      const r = await fetch("/api/quarentena", { headers: cabecalho() });
+      if (!r.ok) throw new Error();
+      const dados = await r.json();
+      document.getElementById("pasta-quarentena").textContent = dados.pasta;
+      alvo.textContent = "";
+      if (!dados.itens.length) alvo.innerHTML = '<p class="dica">Vazia.</p>';
+      for (const item of dados.itens) {
+        const linha = document.createElement("div");
+        linha.className = "fato";
+        const texto = document.createElement("div");
+        texto.textContent = item.origem;
+        const data = document.createElement("small");
+        data.textContent = "guardado em " + item.quando + " · código " + item.id;
+        texto.appendChild(data);
+        const botao = document.createElement("button");
+        botao.type = "button";
+        botao.textContent = "Restaurar";
+        botao.addEventListener("click", async () => {
+          if (!confirm('Devolver "' + item.nome + '" para ' + item.origem + "?")) return;
+          const r = await fetch("/api/quarentena/restaurar", { method: "POST", headers: cabecalho(), body: JSON.stringify({ id: item.id }) });
+          const res = await r.json().catch(() => ({}));
+          alert(r.ok ? res.texto : (res.detail || "Não consegui restaurar."));
+          carregarRegistro(); carregarQuarentena();
+        });
+        linha.append(texto, botao);
+        alvo.appendChild(linha);
+      }
+    } catch (e) {
+      alvo.textContent = SEM_SERVIDOR;
+    }
+  }
+  document.getElementById("abrir-registro").addEventListener("click", carregarQuarentena);
+
+  // ---------- modo simulação ----------
+  const botaoSimulacao = document.getElementById("simulacao");
+  function mostrarSimulacao(ligada) {
+    botaoSimulacao.className = ligada ? "ligada" : "desligada";
+    botaoSimulacao.textContent = ligada ? "🧪 Simulação: ligada" : "⚡ Simulação: desligada";
+  }
+  async function lerSimulacao() {
+    try {
+      const r = await fetch("/api/simulacao", { headers: cabecalho() });
+      if (r.ok) mostrarSimulacao((await r.json()).ligada);
+    } catch (e) {}
+  }
+  botaoSimulacao.addEventListener("click", async () => {
+    const ligar = botaoSimulacao.className !== "ligada";
+    if (!ligar && !confirm("Desligar o modo simulação? A Lid vai poder criar, mover e mandar arquivos para a quarentena de verdade (sempre perguntando antes).")) return;
+    try {
+      const r = await fetch("/api/simulacao", { method: "POST", headers: cabecalho(), body: JSON.stringify({ ligada: ligar }) });
+      if (!r.ok) throw new Error();
+      mostrarSimulacao((await r.json()).ligada);
+    } catch (e) { mostrarErro(SEM_SERVIDOR); }
+  });
+  if (token) lerSimulacao();
   document.getElementById("fechar-registro").addEventListener("click", () => janelaRegistro.close());
 
   document.getElementById("exportar").addEventListener("click", async () => {

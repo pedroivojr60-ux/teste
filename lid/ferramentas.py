@@ -4,7 +4,7 @@ A lista é sempre a mesma, na mesma ordem: mudar no meio da conversa quebra o ca
 """
 from collections.abc import Callable
 
-from lid import gate, maos, memoria
+from lid import acoes, gate, maos, memoria
 from lid.gate import Ferramenta, Risco
 
 TIPOS = {"string": str, "boolean": bool}
@@ -97,6 +97,42 @@ REGISTRO: list[Ferramenta] = [
         "Use para responder 'o que você fez hoje?'.",
         _esquema({"dia": _texto("Data no formato AAAA-MM-DD, ou vazio para hoje.")}, []),
         _ver_registro, lambda dia="": f"Ver o registro de {dia or 'hoje'}"),
+    # ---------- Fase 4: mãos que agem (todas pedem confirmação e respeitam o modo simulação) ----------
+    Ferramenta(
+        "criar_pasta", Risco.AMARELO,
+        "Cria uma pasta nova dentro de uma pasta permitida. Nunca sobrescreve. O Pedro confirma na tela.",
+        _esquema({"caminho": _texto("Caminho da pasta nova, ex.: 'Fotos 2026'.")}, ["caminho"]),
+        acoes.criar_pasta, lambda caminho: f"Criar a pasta '{maos.caminho_seguro(caminho)}'",
+        validar=acoes.validar_criar_pasta, mexe_no_pc=True),
+    Ferramenta(
+        "criar_nota", Risco.AMARELO,
+        "Cria um arquivo de texto novo (.txt ou .md) numa pasta permitida. Nunca sobrescreve um arquivo "
+        "existente. O Pedro confirma na tela.",
+        _esquema({"caminho": _texto("Caminho do arquivo novo, ex.: 'lista de compras.txt'."),
+                  "texto": _texto("O conteúdo da nota.")}, ["caminho", "texto"]),
+        acoes.criar_nota, acoes.frase_criar_nota, validar=acoes.validar_criar_nota, mexe_no_pc=True),
+    Ferramenta(
+        "mover", Risco.AMARELO,
+        "Move ou renomeia um arquivo ou pasta, sempre dentro das pastas permitidas. Se o destino for uma "
+        "pasta existente, coloca dentro dela. Nunca sobrescreve. O Pedro confirma na tela.",
+        _esquema({"origem": _texto("Caminho atual."), "destino": _texto("Caminho novo ou pasta de destino.")},
+                 ["origem", "destino"]),
+        acoes.mover, acoes.frase_mover, validar=acoes.validar_mover, mexe_no_pc=True),
+    Ferramenta(
+        "mandar_para_quarentena", Risco.VERMELHO,
+        "O jeito da Lid de 'apagar': tira o arquivo ou pasta do lugar e guarda na quarentena, de onde dá "
+        "para restaurar. A Lid nunca apaga de verdade. O Pedro confirma TODA vez, vendo o caminho e o tamanho.",
+        _esquema({"caminho": _texto("Caminho do arquivo ou pasta.")}, ["caminho"]),
+        acoes.quarentena, acoes.frase_quarentena, validar=acoes.validar_quarentena, mexe_no_pc=True),
+    Ferramenta(
+        "ver_quarentena", Risco.VERDE,
+        "Lista o que está na quarentena, com o código de cada item e de onde ele veio.",
+        _esquema({}, []), acoes.ver_quarentena, lambda: "Ver a quarentena"),
+    Ferramenta(
+        "restaurar", Risco.AMARELO,
+        "Devolve um item da quarentena para o lugar de onde veio. Use o código que ver_quarentena mostra.",
+        _esquema({"id": _texto("Código do item na quarentena, ex.: '20261216-153000-ab12'.")}, ["id"]),
+        acoes.restaurar, acoes.frase_restaurar, validar=acoes.validar_restaurar, mexe_no_pc=True),
 ]
 
 POR_NOME = {f.nome: f for f in REGISTRO}
@@ -105,7 +141,16 @@ FERRAMENTAS = [{"name": f.nome, "description": f.descricao, "input_schema": f.es
                 "eager_input_streaming": True} for f in REGISTRO]
 
 # frases curtas para a tela, por ferramenta
-ICONES = {"lembrar": "🧠", "esquecer": "🧹", "buscar_memoria": "🔎", "ver_registro": "📋"}
+ICONES = {"lembrar": "🧠", "esquecer": "🧹", "buscar_memoria": "🔎", "ver_registro": "📋",
+          "criar_pasta": "📁", "criar_nota": "📝", "mover": "📦", "mandar_para_quarentena": "🗃️",
+          "ver_quarentena": "🗃️", "restaurar": "↩️"}
+
+
+def _frase_segura(f: Ferramenta, args: dict) -> str:
+    try:
+        return f.frase(**args)
+    except Exception:
+        return f.nome
 
 
 def validar(f: Ferramenta, entrada: dict) -> dict | str:
@@ -141,20 +186,22 @@ def executar(nome: str, entrada: dict, confirmar: gate.Confirmar, sempre: set[st
     if not r["ok"]:
         motivo = r["motivo"]
         if motivo == "a pessoa não confirmou":
-            return "O Pedro não confirmou. Nada foi feito.", f"✋ Você não confirmou: {f.frase(**args)}."
+            return "O Pedro não confirmou. Nada foi feito.", f"✋ Você não confirmou: {_frase_segura(f, args)}."
         if motivo == "parado pela pessoa":
             return "Parado pelo Pedro.", "✋ Parado."
-        return f"Não foi feito: {motivo}", f"⚠️ {f.frase(**args)}: não deu ({motivo})."
+        return f"Não foi feito: {motivo}", f"⚠️ Não deu: {motivo}"
     saida = str(r["saida"])
+    if r.get("simulado"):
+        return saida, f"🧪 Simulação: {_frase_segura(f, args)} (nada foi feito)"
     if nome == "lembrar":
         if saida.startswith("CONTRADIÇÃO"):
             return saida, f"🧠 Já tenho outra informação sobre '{args['chave'].lower()}': vou te perguntar qual vale."
         if saida.startswith("Não guardei"):
             return saida, "🔒 Não guardei: parecia um dado sensível."
         return saida, f"🧠 {saida}"
-    if nome == "esquecer":
-        return saida, f"🧹 {saida}"
-    return saida, f"{icone} {f.frase(**args)}"
+    if nome == "esquecer" or f.mexe_no_pc:
+        return saida, f"{icone} {saida}"
+    return saida, f"{icone} {_frase_segura(f, args)}"
 
 
 Executor = Callable[[str, dict], tuple[str, str]]

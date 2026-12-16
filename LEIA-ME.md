@@ -1,6 +1,6 @@
 # Lid · assistente pessoal do Pedro
 
-Fase atual: **3 · Mãos que só leem**.
+Fase atual: **4 · Mãos que agem**.
 
 ## Abrir a Lid
 Dê dois cliques em **`iniciar.bat`**, dentro de `C:\Lid`.
@@ -27,8 +27,26 @@ Na página:
 Ela só lê as pastas que você liberar. Senhas, chaves (`.env`, `.ssh`, cofres) e pastas do navegador
 ficam bloqueadas mesmo dentro de uma pasta liberada.
 
-Algumas ações pedem a sua confirmação com um cartão **"Posso fazer isto?"** na conversa.
-Hoje só o **esquecer um fato** pede. Quem decide é sempre você, com um clique.
+## O que a Lid pode fazer nos seus arquivos (sempre com o seu "sim")
+- **"Cria uma pasta Compras"** e **"cria uma nota lista.txt com pão e leite"** (só `.txt` e `.md`).
+- **"Renomeia foto1.jpg para praia.jpg"** e **"move o boleto.pdf para a pasta Contas"**.
+- **"Apaga o instalador velho"**: ela **não apaga de verdade**. Ela tira do lugar e guarda na
+  **quarentena**, e você devolve quando quiser pelo painel **Registro → Quarentena → Restaurar**
+  (ou pedindo "restaura …").
+
+Regras que estão travadas no código, não dependem do jeito dela:
+- tudo só dentro das pastas liberadas; ela também não mexe na pasta da própria Lid;
+- ela **nunca sobrescreve** um arquivo: se o nome já existe, ela recusa;
+- cada ação mostra um cartão **"Posso fazer isto?"** com o caminho de verdade.
+  Para criar, mover e esquecer, você pode clicar **"Sim, e não pergunte de novo até fechar a Lid"**.
+  Para a quarentena, ela pergunta **toda vez**;
+- tudo vai para o **Registro**.
+
+### Modo simulação 🧪
+No topo da página tem o botão **🧪 Simulação**. Ele começa **ligado**: a Lid só diz o que faria,
+sem mexer em nada. Quando você se sentir à vontade, clique nele para desligar (aparece
+**⚡ Simulação: desligada**) e ela passa a fazer de verdade, sempre perguntando antes.
+Dá para ligar de novo quando quiser.
 
 ### Escolher as pastas e o teto de gasto
 Na primeira vez que abre, a Lid cria o arquivo `C:\Lid\dados\config.toml`.
@@ -134,12 +152,14 @@ Lid: Oi, Pedro! ...
 (modelo claude-sonnet-5-5 · 40 tokens de entrada, 30 de saída · custo ≈ US$ 0.00038)
 ```
 
-## Portão da Fase 3
-- [ ] peça "o que está ocupando espaço na minha pasta?": ela responde com números de verdade e diz que não apagou nada
-- [ ] peça uma pasta **fora** da liberada (por exemplo "lista o C:\Windows"): ela recusa e explica como liberar
-- [ ] peça "conta de 1 até 500, um por linha" e aperte **Parar ✋** (ou Esc) no meio: ela para na hora
-- [ ] diga "esquece o meu café favorito": aparece o cartão **Posso fazer isto?**; clique **Não** e confira que o fato continua no painel **Memória**
-- [ ] abra **Registro**: tudo o que ela fez hoje está lá, com hora e resultado
+## Portão da Fase 4
+- [ ] com a **simulação ligada**, peça "cria uma pasta Teste Lid": ela diz o que faria (🧪) e a pasta **não** aparece no Downloads
+- [ ] desligue a simulação e peça de novo: aparece o cartão, você clica **Sim**, e a pasta aparece de verdade
+- [ ] peça "cria uma nota oi.txt dentro da Teste Lid com 'olá'" e abra o arquivo para conferir
+- [ ] peça para **criar a mesma nota de novo**: ela recusa, porque não sobrescreve
+- [ ] peça "apaga a pasta Teste Lid": o cartão mostra o caminho e o tamanho; clique **Sim**. A pasta some do Downloads
+- [ ] abra **Registro → Quarentena**, clique **Restaurar**: a pasta volta com a nota dentro
+- [ ] peça para mover algo para fora do Downloads (ex.: "move a nota para C:\Windows"): ela recusa sem nem perguntar
 
 ## Comandos
 | Comando | O que faz |
