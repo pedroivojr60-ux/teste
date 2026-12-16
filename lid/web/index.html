@@ -1,0 +1,203 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lid</title>
+<style>
+  :root {
+    --fundo: #f6f4f1; --cartao: #ffffff; --texto: #2b2622; --suave: #7a716a;
+    --borda: #e4dfd9; --destaque: #b4547a; --destaque-texto: #ffffff;
+    --minha: #f3e3ea; --erro: #a8332f; --erro-fundo: #fbeae9;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --fundo: #1d1a18; --cartao: #282422; --texto: #eee7e1; --suave: #a59b93;
+      --borda: #3a3431; --destaque: #e07fa5; --destaque-texto: #1d1a18;
+      --minha: #3d2b33; --erro: #f19a95; --erro-fundo: #3b2423;
+    }
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; background: var(--fundo); color: var(--texto);
+    font: 16px/1.5 system-ui, "Segoe UI", sans-serif;
+    display: flex; flex-direction: column; height: 100dvh;
+  }
+  header {
+    display: flex; align-items: center; gap: 12px; padding: 12px 16px;
+    border-bottom: 1px solid var(--borda); background: var(--cartao);
+  }
+  header h1 { margin: 0; font-size: 20px; }
+  header .gasto { margin-left: auto; color: var(--suave); font-size: 14px; }
+  button {
+    font: inherit; border: 1px solid var(--borda); background: var(--cartao); color: var(--texto);
+    border-radius: 8px; padding: 6px 12px; cursor: pointer;
+  }
+  button:disabled { opacity: .5; cursor: default; }
+  main { flex: 1; overflow-y: auto; padding: 16px; }
+  .lista { max-width: 760px; margin: 0 auto; display: flex; flex-direction: column; gap: 12px; }
+  .msg { padding: 10px 14px; border-radius: 12px; white-space: pre-wrap; overflow-wrap: anywhere; max-width: 85%; }
+  .msg.minha { align-self: flex-end; background: var(--minha); }
+  .msg.lid { align-self: flex-start; background: var(--cartao); border: 1px solid var(--borda); }
+  .msg.erro { align-self: stretch; max-width: none; background: var(--erro-fundo); color: var(--erro); }
+  .msg .info { display: block; margin-top: 6px; color: var(--suave); font-size: 12px; }
+  .msg.pensando .corpo::after { content: "…"; color: var(--suave); }
+  .vazio { color: var(--suave); text-align: center; margin-top: 15vh; }
+  form {
+    display: flex; gap: 8px; padding: 12px 16px; border-top: 1px solid var(--borda);
+    background: var(--cartao); max-width: 100%;
+  }
+  form .caixa { display: flex; gap: 8px; width: 100%; max-width: 760px; margin: 0 auto; }
+  textarea {
+    flex: 1; resize: none; font: inherit; padding: 8px 12px; border-radius: 8px;
+    border: 1px solid var(--borda); background: var(--fundo); color: var(--texto); min-height: 44px;
+  }
+  form button { background: var(--destaque); color: var(--destaque-texto); border: none; padding: 0 18px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Lid</h1>
+  <button id="nova" type="button">Nova conversa</button>
+  <span class="gasto" id="gasto">Gasto desta conversa: US$ 0,0000</span>
+</header>
+<main id="rolagem">
+  <div class="lista" id="lista">
+    <p class="vazio" id="vazio">Oi, Pedro! Pode falar comigo 😊</p>
+  </div>
+</main>
+<form id="form">
+  <div class="caixa">
+    <textarea id="entrada" rows="1" placeholder="Escreva para a Lid… (Enter envia, Shift+Enter pula linha)" autofocus></textarea>
+    <button id="enviar" type="submit">Enviar</button>
+  </div>
+</form>
+<script>
+  // o token chega no endereço aberto pelo iniciar.bat; guardamos e tiramos da barra
+  const params = new URLSearchParams(location.search);
+  let token = params.get("t");
+  try {
+    if (token) sessionStorage.setItem("lid-token", token);
+    else token = sessionStorage.getItem("lid-token");
+  } catch (e) {}
+  if (params.has("t")) history.replaceState(null, "", "/");
+
+  const lista = document.getElementById("lista");
+  const rolagem = document.getElementById("rolagem");
+  const entrada = document.getElementById("entrada");
+  const enviar = document.getElementById("enviar");
+  const gasto = document.getElementById("gasto");
+  const SEM_SERVIDOR = "Não consegui falar com a Lid. A janela preta do iniciar.bat ainda está aberta? Se fechou, abra o iniciar.bat de novo.";
+
+  const dolar = (v, casas) => "US$ " + v.toFixed(casas).replace(".", ",");
+
+  function bolha(classe, texto) {
+    document.getElementById("vazio")?.remove();
+    const div = document.createElement("div");
+    div.className = "msg " + classe;
+    const corpo = document.createElement("span");
+    corpo.className = "corpo";
+    corpo.textContent = texto;
+    div.appendChild(corpo);
+    lista.appendChild(div);
+    rolagem.scrollTop = rolagem.scrollHeight;
+    return div;
+  }
+
+  function mostrarErro(texto) { bolha("erro", texto); }
+
+  if (!token) mostrarErro("Abra a Lid pelo iniciar.bat: é ele que cria a senha de acesso desta página.");
+
+  async function mandar(texto) {
+    bolha("minha", texto);
+    const resposta = bolha("lid pensando", "");
+    const corpo = resposta.querySelector(".corpo");
+    enviar.disabled = true;
+    let terminou = false;
+    try {
+      const r = await fetch("/api/mensagem", {
+        method: "POST",
+        headers: { "content-type": "application/json", "x-token": token || "" },
+        body: JSON.stringify({ texto }),
+      });
+      if (!r.ok) {
+        const erro = await r.json().catch(() => ({}));
+        resposta.remove();
+        mostrarErro(erro.detail || ("Erro " + r.status));
+        return;
+      }
+      const leitor = r.body.getReader();
+      const decodificador = new TextDecoder();
+      let sobra = "";
+      while (true) {
+        const { value, done } = await leitor.read();
+        if (done) break;
+        sobra += decodificador.decode(value, { stream: true });
+        const partes = sobra.split("\n\n");
+        sobra = partes.pop();
+        for (const parte of partes) {
+          if (!parte.startsWith("data: ")) continue;
+          const ev = JSON.parse(parte.slice(6));
+          if (ev.tipo === "texto") {
+            resposta.classList.remove("pensando");
+            corpo.textContent += ev.texto;
+          } else if (ev.tipo === "fim") {
+            terminou = true;
+            resposta.classList.remove("pensando");
+            // numa recusa, o texto parcial é descartado
+            corpo.textContent = ev.texto;
+            const info = document.createElement("span");
+            info.className = "info";
+            info.textContent = dolar(ev.custo, 4) + " · " + ev.modelo;
+            resposta.appendChild(info);
+            gasto.textContent = "Gasto desta conversa: " + dolar(ev.custo_total, 4);
+          } else if (ev.tipo === "erro") {
+            terminou = true;
+            if (!corpo.textContent) resposta.remove();
+            else resposta.classList.remove("pensando");
+            mostrarErro(ev.texto);
+          }
+          rolagem.scrollTop = rolagem.scrollHeight;
+        }
+      }
+      if (!terminou) {
+        resposta.classList.remove("pensando");
+        mostrarErro("A resposta foi cortada no meio. Tente mandar de novo.");
+      }
+    } catch (e) {
+      if (!corpo.textContent) resposta.remove();
+      mostrarErro(SEM_SERVIDOR);
+    } finally {
+      enviar.disabled = false;
+      entrada.focus();
+    }
+  }
+
+  document.getElementById("form").addEventListener("submit", (ev) => {
+    ev.preventDefault();
+    const texto = entrada.value.trim();
+    if (!texto || enviar.disabled) return;
+    entrada.value = "";
+    mandar(texto);
+  });
+
+  entrada.addEventListener("keydown", (ev) => {
+    if (ev.key === "Enter" && !ev.shiftKey) {
+      ev.preventDefault();
+      document.getElementById("form").requestSubmit();
+    }
+  });
+
+  document.getElementById("nova").addEventListener("click", async () => {
+    try {
+      const r = await fetch("/api/nova", { method: "POST", headers: { "x-token": token || "" } });
+      if (!r.ok) throw new Error();
+      lista.innerHTML = '<p class="vazio" id="vazio">Conversa nova! Pode falar 😊</p>';
+      gasto.textContent = "Gasto desta conversa: " + dolar(0, 4);
+    } catch (e) {
+      mostrarErro(SEM_SERVIDOR);
+    }
+  });
+</script>
+</body>
+</html>

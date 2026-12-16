@@ -15,14 +15,19 @@ def cofre_falso(monkeypatch):
     return guardado
 
 
+class _Bloco(SimpleNamespace):
+    def model_dump(self, **_):
+        return dict(vars(self))
+
+
 class ClienteFalso:
     def __init__(self, stop_reason="end_turn", modelo="claude-sonnet-5-5"):
         self.pedidos = []
         resposta = SimpleNamespace(
             model=modelo,
             stop_reason=stop_reason,
-            content=[SimpleNamespace(type="thinking", thinking=""), SimpleNamespace(type="text", text=" Oi, Pedro! ")],
-            usage=SimpleNamespace(input_tokens=1000, output_tokens=100,
+            content=[_Bloco(type="thinking", thinking=""), _Bloco(type="text", text=" Oi, Pedro! ")],
+            usage=SimpleNamespace(input_tokens=1000, output_tokens=100, iterations=None,
                                   cache_creation_input_tokens=None, cache_read_input_tokens=None),
         )
         self.beta = SimpleNamespace(messages=SimpleNamespace(create=lambda **kw: self.pedidos.append(kw) or resposta))
@@ -31,6 +36,11 @@ class ClienteFalso:
 def test_custo_sonnet():
     # 1000 de entrada a US$ 2/M + 100 de saída a US$ 10/M
     assert cerebro.custo("claude-sonnet-5-5", 1000, 100) == pytest.approx(0.003)
+
+
+def test_custo_com_cache():
+    # 1000 escritos no cache (1,25 x US$ 2/M) + 1000 lidos do cache (US$ 0,10/M)
+    assert cerebro.custo("claude-sonnet-5-5", 0, 0, 1000, 1000) == pytest.approx(0.0026)
 
 
 def test_pensar_junta_o_texto_e_calcula_o_custo():

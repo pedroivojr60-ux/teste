@@ -1,0 +1,2 @@
+# o Windows precisa de CRLF nos .bat; guardamos o arquivo exatamente como está
+*.bat -text

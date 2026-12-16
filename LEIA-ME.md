@@ -1,8 +1,29 @@
 # Lid · assistente pessoal do Pedro
 
-Fase atual: **0 · Preparação**. A Lid ainda só sabe dizer "oi", e é esse o teste.
+Fase atual: **1 · Chat no navegador**.
 
-## Fase 0 no Windows, passo a passo
+## Abrir a Lid
+Dê dois cliques em **`iniciar.bat`**, dentro de `C:\Lid`.
+Abre uma janela preta e, logo depois, o navegador com a conversa.
+**Para desligar a Lid, feche a janela preta.**
+
+Na página:
+- cada resposta mostra quanto custou, e o topo mostra o gasto da conversa;
+- **Nova conversa** começa do zero (a Lid ainda esquece tudo quando você fecha: memória é a Fase 2);
+- Enter envia, Shift+Enter pula linha.
+
+A página só funciona no seu computador: ela não fica visível na internet nem na sua rede,
+e só abre com a senha que o `iniciar.bat` cria cada vez que liga.
+
+## Atualizar para uma versão nova
+1. Feche a janela preta da Lid, se estiver aberta.
+2. Baixe o ZIP de novo: <https://github.com/pedroivojr60-ux/teste/archive/refs/heads/claude/new-session-x5tfwh.zip>
+3. Abra a pasta de dentro do ZIP, selecione tudo (Ctrl+A), copie (Ctrl+C), entre em `C:\Lid`, cole (Ctrl+V)
+   e escolha **Substituir os arquivos no destino**.
+4. A chave continua no cofre: não precisa guardar de novo. Na primeira vez, o `iniciar.bat`
+   demora um pouquinho mais porque baixa as peças novas.
+
+## Instalação (feita uma vez, na Fase 0)
 
 ### 1. Conta e limite de gasto (no navegador)
 1. Entre em <https://console.anthropic.com> com a sua conta.
@@ -64,16 +85,18 @@ Lid: Oi, Pedro! ...
 (modelo claude-sonnet-5-5 · 40 tokens de entrada, 30 de saída · custo ≈ US$ 0.00038)
 ```
 
-## Portão da Fase 0
-- [ ] o `testar` respondeu com um "oi" e mostrou o custo
-- [ ] o limite de US$ 5 está ativo no painel da Anthropic
-- [ ] você sabe onde fica o botão de revogar a chave
-- [ ] nenhum arquivo da pasta tem a chave (ela só está no cofre)
+## Portão da Fase 1
+- [ ] uma conversa de 10 trocas funcionou, com a resposta aparecendo enquanto é escrita
+- [ ] o custo aparece em cada resposta e o total no topo
+- [ ] com a internet desligada, aparece "Não consegui falar com a Anthropic" e nada trava;
+      ao religar, a conversa continua
+- [ ] fechando a janela preta e mandando uma mensagem, aparece o aviso de que a Lid está desligada
 
 ## Comandos
 | Comando | O que faz |
 |---|---|
 | `uv run python -m lid chave` | guarda ou troca a chave no cofre |
+| `iniciar.bat` (dois cliques) | abre o chat da Lid no navegador |
 | `uv run python -m lid testar` | chamada de teste ("diga oi") |
 | `uv run python -m lid apagar-chave` | remove a chave do cofre |
 | `uv run pytest` | roda os testes (não usam internet nem gastam nada) |
@@ -86,3 +109,6 @@ Lid: Oi, Pedro! ...
 | `erro 401` | a chave foi colada errada ou revogada: crie outra e refaça o passo 4 |
 | `erro 402` | problema de cartão ou créditos no painel da Anthropic |
 | `Não consegui falar com a Anthropic` | confira a internet |
+| `A porta 8765 já está em uso` | a Lid já está aberta em outra janela preta: feche-a e abra de novo |
+| `Não consegui falar com a Lid` (na página) | a janela preta foi fechada: abra o `iniciar.bat` |
+| a janela preta abre e fecha | abra o PowerShell, rode `cd C:\Lid` e `uv run python -m lid servidor` e me mande o erro |
