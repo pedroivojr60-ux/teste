@@ -59,7 +59,7 @@
 
 **Abrir arquivos e programas (dez/2026, testado pelo Pedro: "deu certo"):** `abrir_arquivo` (A) abre arquivo ou pasta liberada com o programa padrão e recusa executáveis e atalhos (`.exe`, `.bat`, `.lnk`, `.ps1`, `.vbs`…); `listar_programas` (V) e `abrir_programa` (A) usam a lista do menu Iniciar que o próprio Windows dá (`Get-StartApps`, que inclui os apps da Microsoft Store) e abrem pelo `shell:AppsFolder`; terminais, Editor do Registro, ferramentas de administrador, desinstaladores, Python e WSL ficam fora da lista. O "sim, sempre" de programa vale só para aquele programa. 10 testes novos (81 no total). **Não testado:** o `Get-StartApps` e a abertura de verdade, que só existem no Windows.
 
-## Fase 5 · Voz (aguardando o portão)
+## Fase 5 · Voz (portão passou em dez/2026)
 **Decisão (dez/2026):** as vozes da OpenAI que o Pedro tinha escolhido (`tts-1`, `gpt-4o-mini-tts`) têm desligamento anunciado para 6/1/2027, e a transcrição para fevereiro de 2027; o substituto indicado é um modelo de tempo real que não serve de troca direta. O Pedro escolheu começar com a **voz grátis** do navegador/Windows e trocar por uma paga depois.
 
 **Pronto:** botão 🎤 e atalho Ctrl+Espaço (reconhecimento de fala do navegador, em pt-BR, com o texto aparecendo enquanto ele fala e envio sozinho no fim); leitura das respostas em voz alta (vozes do Windows/Edge, com as "Natural" primeiro), em frases, sem emojis, links e caminhos longos; modo conversa (o microfone abre de novo depois da resposta); escolha de voz e velocidade, guardadas só neste navegador; Parar/Esc também cala a voz e fecha o microfone; aviso falado quando há cartão de confirmação (o "Sim" continua sendo clique); a persona sabe que a fala pode chegar com erros de transcrição. Toda a voz fica num trecho só da página, para trocar por uma voz paga sem mexer no resto. Nenhuma biblioteca nova.
@@ -72,7 +72,7 @@
 
 **Ajuste pedido pelo Pedro (dez/2026): microfone.** O `iniciar` passou a abrir a Lid no Microsoft Edge (o Opera não transcreve a fala), e cada falha do microfone aparece com o motivo e o que fazer.
 
-## Controle total + senha + visual novo (dez/2026, aguardando o portão)
+## Controle total + senha + visual novo (dez/2026, portão passou)
 **Pedido do Pedro:** dar à Lid o mouse e o teclado e liberar o que estava bloqueado, com senha ao abrir. Ele aceitou as três travas (senha, um "sim" por tarefa, freio de mão) e a instalação de `pyautogui`, `mss` e `Pillow`. Também pediu uma interface mais bonita.
 
 **Pronto:**
@@ -84,3 +84,5 @@
 **Testado e funcionou (no computador da nuvem):** 91 testes automáticos (10 novos): senha (só o resumo, maiúsculas contam, não sobrescreve, mínimo), login (convite sozinho não entra, 5 erros = espera, registro), tamanho do print, teclas, tarefa completa com API e tela simuladas (coordenadas escaladas, resultados ecoando o conjunto, print extra), erro no meio de um lote, freio Esc, teto diário, ferramenta vermelha, aviso fora do Windows. No navegador de teste: criar senha e entrar, sugestão da tela inicial, respostas formatadas, temas claro e escuro e celular.
 
 **Ainda não testado:** mouse, teclado, prints e o freio de verdade no Windows, e o custo real por tarefa. Isso é o portão.
+
+**Testado pelo Pedro no Windows:** senha, casa no Paint com o mouse e o teclado, freio e voz no Edge ("deu certo").
