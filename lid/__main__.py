@@ -5,6 +5,8 @@
     uv run python -m lid servidor      abre o chat da Lid no navegador (é o que o iniciar.bat faz)
     uv run python -m lid apagar-chave  remove a chave do cofre
     uv run python -m lid apagar-senha  apaga a senha da Lid (para criar outra na página)
+    uv run python -m lid whatsapp      liga a Lid ao WhatsApp (número de teste da Meta)
+    uv run python -m lid desligar-whatsapp  tira os segredos do WhatsApp do cofre
 """
 import getpass
 import sys
@@ -64,7 +66,18 @@ def cmd_apagar_senha() -> int:
     return 0
 
 
-COMANDOS = {"chave": cmd_chave, "testar": cmd_testar, "servidor": cmd_servidor,
+def cmd_whatsapp() -> int:
+    from lid import whatsapp
+    return whatsapp.configurar()
+
+
+def cmd_desligar_whatsapp() -> int:
+    from lid import whatsapp
+    return whatsapp.desligar()
+
+
+COMANDOS = {"whatsapp": cmd_whatsapp, "desligar-whatsapp": cmd_desligar_whatsapp,
+            "chave": cmd_chave, "testar": cmd_testar, "servidor": cmd_servidor,
             "apagar-chave": cmd_apagar_chave, "apagar-senha": cmd_apagar_senha}
 
 

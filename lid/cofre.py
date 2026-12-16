@@ -45,3 +45,26 @@ def existe() -> bool:
 
 def apagar() -> None:
     keyring.delete_password(SERVICO, CONTA)
+
+
+# outros segredos (ex.: WhatsApp), cada um com o seu nome no mesmo cofre
+def guardar_segredo(conta: str, valor: str) -> None:
+    try:
+        keyring.set_password(SERVICO, conta, valor)
+    except KeyringError as e:
+        raise CofreIndisponivel(f"Não consegui abrir o cofre do sistema: {e}") from e
+
+
+def ler_segredo(conta: str) -> str | None:
+    try:
+        return keyring.get_password(SERVICO, conta)
+    except KeyringError as e:
+        raise CofreIndisponivel(f"Não consegui abrir o cofre do sistema: {e}") from e
+
+
+def apagar_segredo(conta: str) -> bool:
+    try:
+        keyring.delete_password(SERVICO, conta)
+        return True
+    except KeyringError:
+        return False

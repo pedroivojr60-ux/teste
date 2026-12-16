@@ -33,13 +33,15 @@ TOKEN = secrets.token_urlsafe(24)
 SESSOES: set[str] = set()
 FALHAS = {"seguidas": 0, "total": 0, "espera_ate": 0.0}
 app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None)
+# a Lid faz uma coisa de cada vez, venha o pedido da página ou do WhatsApp
+TRAVA_GERAL = threading.Lock()
 
 
 class Conversa:
     def __init__(self) -> None:
         self.mensagens: list[dict] = []
         self.custo_total = 0.0
-        self.trava = threading.Lock()
+        self.trava = TRAVA_GERAL
         # identifica esta conversa no registro, para a busca não devolver o que já está na tela
         self.sessao = secrets.token_hex(8)
         # ações amarelas que o Pedro liberou com "Sim, sempre" (valem até fechar a Lid)
@@ -143,8 +145,16 @@ def pagina() -> FileResponse:
     return FileResponse(PAGINA, headers={"Cache-Control": "no-store"})
 
 
-def _trabalhar(texto: str, fila: queue.Queue) -> None:
-    """Roda numa linha de execução separada, para a página poder confirmar e parar no meio."""
+AVISO_WHATSAPP = ("(Sistema: esta mensagem veio pelo WhatsApp do Pedro. Responda curto, sem títulos, "
+                  "tabelas nem blocos de código; no WhatsApp o negrito é *assim*. Os cartões de "
+                  "confirmação chegam para ele como botões no WhatsApp.)")
+
+
+def _trabalhar(texto: str, fila: queue.Queue, conversa: Conversa | None = None, canal: str = "pagina") -> None:
+    """Roda numa linha de execução separada, para a página poder confirmar e parar no meio.
+    Quem chama já pegou conversa.trava; ela é solta no fim."""
+    conversa = conversa or globals()["conversa"]
+
     def confirmar(acao: str, risco: gate.Risco) -> str:
         pid = secrets.token_hex(6)
         pronto = threading.Event()
@@ -174,9 +184,10 @@ def _trabalhar(texto: str, fila: queue.Queue) -> None:
         antes = gate.gasto_hoje()
         controle.AVISAR = lambda frase: fila.put({"tipo": "acao", "texto": frase})
         # as lembranças vão junto da mensagem, como dado, sem mexer no prompt de sistema
-        pergunta = {"role": "user", "content": [
-            {"type": "text", "text": memoria.contexto(texto, conversa.sessao)},
-            {"type": "text", "text": texto}]}
+        blocos = [{"type": "text", "text": memoria.contexto(texto, conversa.sessao)}]
+        if canal == "whatsapp":
+            blocos.append({"type": "text", "text": AVISO_WHATSAPP})
+        pergunta = {"role": "user", "content": blocos + [{"type": "text", "text": texto}]}
         mensagens = conversa.mensagens + [pergunta]
         resposta = None
         for item in cerebro.pensar_aos_poucos(mensagens, persona.SISTEMA, ferramentas=ferramentas.FERRAMENTAS,
@@ -381,6 +392,8 @@ def iniciar(abrir_navegador: bool = True) -> int:
         print("feche a outra janela preta e abra o iniciar.bat de novo.")
         return 1
     url = f"http://{ENDERECO}:{PORTA}/?t={TOKEN}"
+    from lid import whatsapp
+    threading.Thread(target=whatsapp.ligar_se_configurado, daemon=True).start()
     print("A Lid está no ar! O Microsoft Edge vai abrir sozinho.")
     print(f"Se não abrir, copie este endereço no Edge ou no Chrome: {url}")
     print("Para desligar a Lid, feche esta janela.")

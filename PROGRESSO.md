@@ -86,3 +86,12 @@
 **Ainda não testado:** mouse, teclado, prints e o freio de verdade no Windows, e o custo real por tarefa. Isso é o portão.
 
 **Testado pelo Pedro no Windows:** senha, casa no Paint com o mouse e o teclado, freio e voz no Edge ("deu certo").
+
+## Fase 6 · WhatsApp (dez/2026, aguardando o portão)
+**Decisão do Pedro:** WhatsApp pela **API oficial da Meta com o número de teste grátis** (sem chip, sem risco de banimento). O caminho não oficial (OpenWA, whatsapp-web.js) no número pessoal foi recusado: o manual proíbe e o Pedro perderia o número de verdade se banido.
+
+**Pronto (`lid/whatsapp.py`):** endereço próprio na porta 8766 (só `/whatsapp`), túnel `cloudflared` aberto pela Lid, inscrição automática do endereço na Meta (pelo app, com plano B pela conta do WhatsApp), verificação da assinatura da Meta, só números autorizados (aceita o celular com e sem o 9), mensagens repetidas respondidas uma vez, mensagens atrasadas (>10 min) não viram ordem, "parar" e "nova conversa", confirmações como botões (vermelho sem "sempre"), texto no formato do WhatsApp e cortado em pedaços. Usa o mesmo motor e o mesmo portão da página; página e WhatsApp dividem a mesma trava (uma coisa de cada vez). Segredos no cofre; comandos `whatsapp` e `desligar-whatsapp`.
+
+**Testado e funcionou (no computador da nuvem):** 119 testes automáticos (28 novos): números, assinatura, leitura do pacote da Meta, endereço recusando assinatura errada e sem outras rotas, conversa de ponta a ponta, número estranho ignorado, repetida, atrasada, áudio, botões Sim/Não/"sim" digitado, parar cancelando a pergunta, botão velho, vermelho sem "sempre", configuração sem estragar o resto, formato dos pedidos à Meta, plano B da inscrição, erros explicados, túnel lendo o endereço (com um cloudflared falso).
+
+**Ainda não testado:** a Meta de verdade (inscrição do endereço, entrega, botões), o túnel de verdade e o cloudflared no Windows. Isso é o portão.

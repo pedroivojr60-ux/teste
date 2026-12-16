@@ -1,6 +1,6 @@
 # Lid · assistente pessoal do Pedro
 
-Fase atual: **5 · Voz** + **controle total** (mouse e teclado).
+Fase atual: **6 · WhatsApp** (número de teste da Meta).
 
 ## A senha da Lid 🔒
 Na primeira vez que abrir esta versão, a Lid pede para você **criar uma senha** (mínimo 3 letras).
@@ -131,6 +131,33 @@ Programas…), a sua pasta de usuário e as pastas especiais não podem ser movi
 para a quarentena. Para limitar, troque `'*'` por pastas, por exemplo `['~']` (só a sua
 pasta de usuário).
 
+## WhatsApp 💬 (API oficial da Meta, número de teste grátis)
+Você conversa com a Lid pelo seu WhatsApp, mandando mensagem para o **número de teste** que a
+Meta dá de graça. Só funciona com a Lid aberta no PC (a janela preta).
+
+**O que ela pode e o que não pode (escopo):**
+- só **lê e responde** as mensagens dos números autorizados (o seu); os outros são ignorados e
+  ficam no Registro;
+- não lê as suas outras conversas, não manda mensagem para ninguém além de você e não entra em grupos;
+- ações continuam pedindo o seu "sim", agora como **botões** no WhatsApp (ou digitando "sim"/"não");
+- **"parar"** para tudo na hora; **"nova conversa"** começa do zero;
+- mensagem que chega mais de 10 minutos atrasada (PC desligado) **não vira ordem**;
+- por enquanto, só texto (áudio e foto ainda não).
+
+**Como funciona por dentro:** a Meta entrega cada mensagem num endereço na internet. O
+`cloudflared` (túnel grátis da Cloudflare) leva esse endereço até o seu PC, **só** para a porta
+8766, que só entende `/whatsapp`. Toda entrega vem assinada pela Meta; assinatura errada é recusada.
+O endereço muda a cada vez que a Lid abre, e ela avisa a Meta sozinha.
+
+**Segredos:** o token e a chave secreta do app ficam no cofre do Windows, como a chave da Anthropic.
+
+**Configurar (uma vez):** veja o passo a passo na conversa com o Claude, depois rode
+`uv run python -m lid whatsapp`.
+
+**Desligar e revogar:** `uv run python -m lid desligar-whatsapp` tira os segredos do cofre e a
+configuração. Para cortar de vez, apague o token no painel da Meta
+(Configurações do negócio → Usuários do sistema).
+
 ## Como a memória funciona
 - **"Lembra que meu café favorito é espresso"**: ela guarda um fato. Aparece 🧠 na resposta.
 - **"O que você sabe sobre mim?"**: ela conta os fatos, com a data de cada um.
@@ -232,6 +259,14 @@ Lid: Oi, Pedro! ...
 - [ ] peça outra tarefa e, no meio, aperte **Esc**: ela para na hora e avisa "freio puxado"
 - [ ] confira no **Registro** a tarefa e o gasto
 
+## Portão da Fase 6 (WhatsApp)
+- [ ] abra o `iniciar.bat`: a janela preta diz **"WhatsApp ligado!"**
+- [ ] mande "oi" para o número de teste: ela responde, com o custo embaixo
+- [ ] peça "cria uma nota teste-whats.txt com olá" (simulação desligada): chegam os botões; toque **Sim** e confira o arquivo
+- [ ] peça de novo outra nota e toque **Não**: nada é criado
+- [ ] mande "parar" no meio de uma resposta: ela para
+- [ ] rode `uv run python -m lid desligar-whatsapp`, abra a Lid e mande "oi": ela **não** responde (revogar funciona). Depois configure de novo
+
 ## Comandos
 | Comando | O que faz |
 |---|---|
@@ -240,6 +275,8 @@ Lid: Oi, Pedro! ...
 | `uv run python -m lid testar` | chamada de teste ("diga oi") |
 | `uv run python -m lid apagar-chave` | remove a chave do cofre |
 | `uv run python -m lid apagar-senha` | apaga a senha da Lid (para criar outra) |
+| `uv run python -m lid whatsapp` | liga a Lid ao WhatsApp (pede os números e os segredos) |
+| `uv run python -m lid desligar-whatsapp` | tira os segredos do WhatsApp do cofre |
 | `uv run pytest` | roda os testes (não usam internet nem gastam nada) |
 
 ## Se der erro
