@@ -53,12 +53,18 @@ Na primeira vez que abre, a Lid cria o arquivo `C:\Lid\dados\config.toml`.
 Abra com o Bloco de Notas (botão direito → Abrir com → Bloco de Notas):
 
 ```toml
-pastas = ['C:\Users\Pedro\Downloads']
+pastas = ['~']
 limite_diario_usd = 0.50
 ```
 
-- `pastas`: as pastas que ela pode ler. Para liberar mais de uma, separe por vírgula,
-  cada uma entre aspas simples: `pastas = ['C:\Users\Pedro\Downloads', 'D:\Fotos']`.
+- `pastas`: as pastas que ela pode usar. `'~'` é a **sua pasta de usuário inteira**
+  (Documentos, Área de Trabalho, Imagens, Vídeos, Músicas, Downloads…).
+  Para liberar só algumas, separe por vírgula, cada uma entre aspas simples:
+  `pastas = ['C:\Users\Pedro\Downloads', 'D:\Fotos']`.
+- Mesmo liberando tudo, ficam **sempre bloqueadas**: `AppData` (onde ficam logins e senhas salvas
+  dos programas), `Windows`, `Arquivos de Programas`, `ProgramData`, a Lixeira e os arquivos do
+  registro do Windows. Ela também não move nem tira do lugar as pastas especiais
+  (Documentos, Área de Trabalho, Imagens…), só mexe **dentro** delas.
 - `limite_diario_usd`: o teto de gasto por dia. Passou disso, ela para até o dia seguinte.
 
 Depois de salvar, feche a janela preta e abra o `iniciar.bat` de novo.

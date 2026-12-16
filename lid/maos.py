@@ -1,6 +1,7 @@
-"""Mãos da Lid que só leem (Fase 3): pastas permitidas, espaço em disco, programas e uso do PC.
+"""Mãos da Lid que leem (Fase 3): pastas permitidas, espaço em disco, programas e uso do PC.
 
-Nada aqui muda, move ou apaga arquivos. Todo caminho passa por caminho_seguro() antes de ser lido.
+Nada aqui muda, move ou apaga arquivos (isso fica em acoes.py). Todo caminho passa por
+caminho_seguro() antes de ser lido ou mexido.
 """
 import os
 import platform
@@ -17,6 +18,13 @@ from lid import config, gate, memoria
 PROIBIDOS = {".ssh", ".gnupg", ".aws", ".azure", "id_rsa", "id_ed25519", "login data", "cookies",
              "local state", "web data", ".git-credentials", "credentials", "credentials.json"}
 EXTENSOES_PROIBIDAS = {".pem", ".key", ".pfx", ".p12", ".kdbx", ".ppk"}
+
+# pastas do sistema e de dados de programas: bloqueadas mesmo que alguém libere por engano
+# (AppData guarda logins e senhas salvas dos navegadores e de outros programas)
+PASTAS_DO_SISTEMA = {"appdata", "windows", "program files", "program files (x86)", "programdata",
+                     "$recycle.bin", "system volume information", "recovery", "$windows.~bt"}
+# arquivos do sistema que ficam soltos na pasta do usuário (o registro do Windows)
+PREFIXOS_PROIBIDOS = (".env", "ntuser", "usrclass")
 
 # pastas que costumam ser cache: dá para apagar e o programa recria sozinho
 CACHES = {"node_modules", "__pycache__", ".cache", "cache", "temp", "tmp", ".pytest_cache", ".venv",
@@ -37,9 +45,19 @@ class ForaDaPasta(Exception):
 def _proibido(caminho: Path) -> bool:
     for parte in caminho.parts:
         nome = parte.lower()
-        if nome in PROIBIDOS or nome.startswith(".env"):
+        if nome in PROIBIDOS or nome in PASTAS_DO_SISTEMA or nome.startswith(PREFIXOS_PROIBIDOS):
             return True
     return caminho.suffix.lower() in EXTENSOES_PROIBIDAS
+
+
+def _pastas_de_sistema() -> list[Path]:
+    """As pastas de sistema de verdade deste Windows (podem ter outro nome ou estar em outro disco)."""
+    pastas = []
+    for variavel in ("SystemRoot", "ProgramFiles", "ProgramFiles(x86)", "ProgramData", "APPDATA", "LOCALAPPDATA"):
+        valor = os.environ.get(variavel)
+        if valor:
+            pastas.append(Path(valor).resolve())
+    return pastas
 
 
 def memoria_pasta() -> Path:
@@ -65,6 +83,9 @@ def caminho_seguro(pedido: str = "") -> Path:
         raise ForaDaPasta(f"'{alvo}' está fora das pastas permitidas ({lista}). Não li nada.")
     if alvo == RAIZ_LID or alvo.is_relative_to(RAIZ_LID) or alvo.is_relative_to(memoria_pasta()):
         raise ForaDaPasta(f"'{alvo}' é a pasta da própria Lid. Ela não mexe nos próprios arquivos.")
+    if (any(parte.lower() in PASTAS_DO_SISTEMA for parte in alvo.parts)
+            or any(alvo == p or alvo.is_relative_to(p) for p in _pastas_de_sistema())):
+        raise ForaDaPasta(f"'{alvo}' é uma pasta do sistema ou de senhas dos programas. A Lid não mexe aí.")
     if _proibido(alvo):
         raise ForaDaPasta(f"'{alvo}' parece guardar senhas ou chaves. A Lid não lê esse tipo de arquivo.")
     return alvo

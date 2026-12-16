@@ -153,3 +153,66 @@ def test_servidor_simulacao_e_quarentena(pasta):
     r = cliente.post("/api/quarentena/restaurar", json={"id": itens[0]["id"]}, headers=CAB)
     assert r.status_code == 400 and "já foi restaurado" in r.json()["detail"]
     assert json.loads((gate._log()).read_text(encoding="utf-8").splitlines()[-1])["ferramenta"] == "restaurar (painel)"
+
+
+# ---------- pasta de usuário inteira, com o sistema bloqueado ----------
+
+@pytest.fixture
+def casa(dados_temporarios, tmp_path, monkeypatch):
+    home = tmp_path / "Users" / "Pedro"
+    for nome in ("Documents", "Desktop", "AppData/Local/Google/Chrome/User Data/Default", "Projetos"):
+        (home / nome).mkdir(parents=True)
+    (home / "Documents" / "carta.txt").write_text("oi", encoding="utf-8")
+    (home / "NTUSER.DAT").write_text("registro", encoding="utf-8")
+    sistema = tmp_path / "Windows"
+    (sistema / "System32").mkdir(parents=True)
+    monkeypatch.setenv("HOME", str(home))
+    monkeypatch.setenv("USERPROFILE", str(home))
+    monkeypatch.setenv("SystemRoot", str(sistema))
+    (dados_temporarios["dados"] / "config.toml").write_text(f"pastas = ['~', '{sistema}']\n", encoding="utf-8")
+    gate.mudar_simulacao(False)
+    return home, sistema
+
+
+def test_til_libera_a_pasta_de_usuario(casa):
+    home, _ = casa
+    assert maos.pastas_permitidas()[0] == home.resolve()
+    assert "carta.txt" in maos.listar_pasta("Documents")
+
+
+def test_appdata_sistema_e_registro_bloqueados(casa):
+    home, sistema = casa
+    texto = maos.listar_pasta()
+    assert "Documents" in texto and "AppData" not in texto and "NTUSER" not in texto
+    for pedido in ("AppData", "AppData/Local/Google/Chrome/User Data/Default", "NTUSER.DAT",
+                   str(sistema), str(sistema / "System32")):
+        with pytest.raises(maos.ForaDaPasta):
+            maos.caminho_seguro(pedido)
+    assert "AppData" not in maos.espaco()
+
+
+def test_pastas_especiais_nao_saem_do_lugar(casa):
+    home, _ = casa
+    (resultado, _), perguntas = _executar("mandar_para_quarentena", {"caminho": "Documents"})
+    assert "pasta especial do Windows" in resultado and perguntas == [] and (home / "Documents").is_dir()
+    (resultado, _), _ = _executar("mover", {"origem": "Desktop", "destino": "Projetos"})
+    assert "pasta especial" in resultado
+    # dentro delas, pode
+    (resultado, _), _ = _executar("mover", {"origem": "Documents/carta.txt", "destino": "Desktop"})
+    assert (home / "Desktop" / "carta.txt").exists()
+
+
+def test_config_antiga_so_com_downloads_vira_pasta_de_usuario(dados_temporarios, monkeypatch, tmp_path):
+    from lid import config
+    monkeypatch.setenv("HOME", str(tmp_path))
+    downloads = tmp_path / "Downloads"
+    antiga = ("# Pastas que a Lid pode LER (ela nunca lê fora delas, e nunca apaga nem muda nada).\n"
+              f"pastas = ['{downloads}']\nlimite_diario_usd = 0.3\n")
+    config.arquivo().write_text(antiga, encoding="utf-8")
+    dados = config.ler()
+    assert dados["pastas"] == [tmp_path] and dados["limite_diario_usd"] == 0.3
+    # editada pelo Pedro: não mexe
+    editada = antiga.replace(f"['{downloads}']", f"['{downloads}', 'D:\\\\Fotos']")
+    config.arquivo().write_text(editada, encoding="utf-8")
+    config.ler()
+    assert config.arquivo().read_text(encoding="utf-8") == editada

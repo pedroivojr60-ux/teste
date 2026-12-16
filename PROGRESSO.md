@@ -55,3 +55,5 @@
 
 **Escolhas:** ficaram de fora, por enquanto, abrir programas, baixar arquivos, mexer no navegador e enviar mensagens (o perfil separado do navegador entra quando houver ação no navegador). A quarentena não se esvazia sozinha: só o Pedro apaga de verdade, pelo Explorador de Arquivos, na pasta `dados\quarentena`.
 
+**Ajuste pedido pelo Pedro (dez/2026):** em vez de só o Downloads, a Lid passa a usar a pasta de usuário inteira (`pastas = ['~']`, o novo padrão). Quem ainda tinha o arquivo padrão antigo, sem editar, é atualizado sozinho; um arquivo editado à mão não é tocado. Em troca, ficaram bloqueadas no código `AppData`, `Windows`, `Arquivos de Programas`, `ProgramData`, a Lixeira, `System Volume Information` e os arquivos do registro (`NTUSER.DAT`), pelo nome e pelas variáveis do Windows, e as pastas especiais (Documentos, Área de Trabalho…) não podem ser movidas nem ir para a quarentena. 4 testes novos (71 no total).
+

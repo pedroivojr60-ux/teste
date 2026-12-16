@@ -26,9 +26,18 @@ def _pasta_quarentena() -> Path:
     return memoria.PASTA_DADOS / "quarentena"
 
 
+# pastas que o Windows cria na sua pasta de usuário (o nome de verdade é em inglês, mesmo com o
+# Windows em português): a Lid mexe DENTRO delas, mas nunca move nem manda a pasta inteira para a quarentena
+PASTAS_ESPECIAIS = {"desktop", "documents", "downloads", "pictures", "videos", "music", "onedrive",
+                    "favorites", "contacts", "links", "saved games", "searches", "3d objects"}
+
+
 def _nao_e_raiz(caminho: Path) -> None:
     if caminho in maos.pastas_permitidas():
         raise AcaoInvalida(f"'{caminho}' é uma das pastas liberadas inteira. A Lid não mexe nela como um todo.")
+    if caminho.parent == Path.home().resolve() and caminho.name.lower() in PASTAS_ESPECIAIS:
+        raise AcaoInvalida(f"'{caminho}' é uma pasta especial do Windows. A Lid mexe dentro dela, "
+                           "mas não move nem tira ela do lugar.")
 
 
 def _destino_livre(destino: Path) -> None:
