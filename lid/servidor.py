@@ -4,10 +4,12 @@ Só atende o próprio computador (127.0.0.1) e só responde a quem tem o token c
 a cada vez que o servidor abre. O token vai no endereço que o iniciar.bat abre.
 """
 import json
+import queue
 import re
 import secrets
 import socket
 import threading
+import time
 import webbrowser
 from pathlib import Path
 
@@ -17,7 +19,7 @@ from fastapi import FastAPI, Header, HTTPException
 from fastapi.responses import FileResponse, JSONResponse, StreamingResponse
 from pydantic import BaseModel
 
-from lid import cerebro, cofre, erros, ferramentas, memoria, persona
+from lid import cerebro, cofre, config, erros, ferramentas, gate, memoria, persona
 
 ENDERECO = "127.0.0.1"
 PORTA = 8765
@@ -34,6 +36,10 @@ class Conversa:
         self.trava = threading.Lock()
         # identifica esta conversa no registro, para a busca não devolver o que já está na tela
         self.sessao = secrets.token_hex(8)
+        # ações amarelas que o Pedro liberou com "Sim, sempre" (valem até fechar a Lid)
+        self.sempre: set[str] = set()
+        # perguntas de confirmação esperando um clique: id -> [evento, resposta]
+        self.pendentes: dict[str, list] = {}
 
     def zerar(self) -> None:
         self.mensagens = []
@@ -57,6 +63,14 @@ class Periodo(BaseModel):
     ate: str
 
 
+class Resposta(BaseModel):
+    id: str
+    resposta: str
+
+
+ESPERA_CONFIRMACAO = 300   # segundos; sem clique, conta como "não"
+
+
 def _checar(token: str | None) -> None:
     if not secrets.compare_digest(token or "", TOKEN):
         raise HTTPException(401, "Token inválido. Abra a Lid pelo iniciar.bat.")
@@ -71,6 +85,75 @@ def pagina() -> FileResponse:
     return FileResponse(PAGINA, headers={"Cache-Control": "no-store"})
 
 
+def _trabalhar(texto: str, fila: queue.Queue) -> None:
+    """Roda numa linha de execução separada, para a página poder confirmar e parar no meio."""
+    def confirmar(acao: str, risco: gate.Risco) -> str:
+        pid = secrets.token_hex(6)
+        pronto = threading.Event()
+        conversa.pendentes[pid] = [pronto, "nao"]
+        fila.put({"tipo": "confirmar", "id": pid, "texto": acao, "risco": risco.value,
+                  "sempre": risco is gate.Risco.AMARELO})
+        limite = time.monotonic() + ESPERA_CONFIRMACAO
+        while not pronto.wait(0.2):
+            if gate.PARADO.is_set() or time.monotonic() > limite:
+                break
+        resposta = conversa.pendentes.pop(pid)[1]
+        fila.put({"tipo": "confirmado", "id": pid})
+        return resposta if pronto.is_set() and not gate.PARADO.is_set() else "nao"
+
+    try:
+        ajustes = config.ler()
+        if gate.gasto_hoje() >= ajustes["limite_diario_usd"]:
+            fila.put({"tipo": "erro", "texto": (
+                f"Chegamos no teto de gasto de hoje (US$ {ajustes['limite_diario_usd']:.2f}). "
+                f"A Lid volta amanhã. Para mudar o teto, edite {config.arquivo()}.")})
+            return
+
+        def executar(nome: str, entrada: dict) -> tuple[str, str]:
+            return ferramentas.executar(nome, entrada, confirmar, conversa.sempre,
+                                        ajustes["limite_diario_usd"])
+
+        # as lembranças vão junto da mensagem, como dado, sem mexer no prompt de sistema
+        pergunta = {"role": "user", "content": [
+            {"type": "text", "text": memoria.contexto(texto, conversa.sessao)},
+            {"type": "text", "text": texto}]}
+        mensagens = conversa.mensagens + [pergunta]
+        resposta = None
+        for item in cerebro.pensar_aos_poucos(mensagens, persona.SISTEMA, ferramentas=ferramentas.FERRAMENTAS,
+                                              executar=executar, parar=gate.PARADO.is_set):
+            if isinstance(item, str):
+                fila.put({"tipo": "texto", "texto": item})
+            elif isinstance(item, cerebro.Acao):
+                fila.put({"tipo": "acao", "texto": item.texto})
+            else:
+                resposta = item
+        gate.somar_gasto(resposta.custo_usd)
+        conversa.custo_total += resposta.custo_usd
+        # uma resposta recusada ou parada não entra no histórico, nem a pergunta que a causou
+        if not (resposta.recusada or resposta.parada):
+            conversa.mensagens = mensagens + resposta.novas
+            memoria.registrar(conversa.sessao, "voce", texto)
+            if resposta.texto:
+                memoria.registrar(conversa.sessao, "assistente", resposta.texto)
+        if resposta.parada:
+            gate.registrar({"ferramenta": "-", "risco": "-", "acao": "Pedro apertou Parar", "resultado": "parado"})
+        fila.put({"tipo": "fim", "texto": resposta.texto, "recusada": resposta.recusada,
+                  "parada": resposta.parada, "modelo": resposta.modelo, "custo": resposta.custo_usd,
+                  "custo_total": conversa.custo_total})
+    except (cofre.ChaveAusente, cofre.CofreIndisponivel, anthropic.APIError) as e:
+        fila.put({"tipo": "erro", "texto": erros.explicar(e)})
+    except config.ConfigErrada as e:
+        fila.put({"tipo": "erro", "texto": str(e)})
+    except ValueError:
+        # o SDK não conseguiu ler o pedido de ferramenta que o modelo mandou
+        fila.put({"tipo": "erro", "texto": "A resposta veio embaralhada. Pode mandar de novo?"})
+    except Exception as e:                       # nada de travar a Lid por um erro inesperado
+        fila.put({"tipo": "erro", "texto": f"Deu um erro inesperado ({type(e).__name__}). Pode tentar de novo?"})
+    finally:
+        fila.put(None)
+        conversa.trava.release()
+
+
 @app.post("/api/mensagem")
 def mensagem(pedido: Pedido, x_token: str | None = Header(None)) -> StreamingResponse:
     _checar(x_token)
@@ -79,48 +162,66 @@ def mensagem(pedido: Pedido, x_token: str | None = Header(None)) -> StreamingRes
         raise HTTPException(400, "Mensagem vazia.")
     if not conversa.trava.acquire(blocking=False):
         raise HTTPException(409, "A Lid ainda está respondendo a mensagem anterior.")
+    gate.PARADO.clear()
+    fila: queue.Queue = queue.Queue()
+    threading.Thread(target=_trabalhar, args=(texto, fila), daemon=True).start()
 
     def eventos():
+        terminou = False
         try:
-            # as lembranças vão junto da mensagem, como dado, sem mexer no prompt de sistema
-            pergunta = {"role": "user", "content": [
-                {"type": "text", "text": memoria.contexto(texto, conversa.sessao)},
-                {"type": "text", "text": texto}]}
-            mensagens = conversa.mensagens + [pergunta]
-            resposta = None
-            for item in cerebro.pensar_aos_poucos(mensagens, persona.SISTEMA, ferramentas=ferramentas.FERRAMENTAS,
-                                                  executar=ferramentas.executar):
-                if isinstance(item, str):
-                    yield _evento({"tipo": "texto", "texto": item})
-                elif isinstance(item, cerebro.Acao):
-                    yield _evento({"tipo": "acao", "texto": item.texto})
-                else:
-                    resposta = item
-            # uma resposta recusada não entra no histórico, nem a pergunta que a causou
-            if not resposta.recusada:
-                conversa.mensagens = mensagens + resposta.novas
-                memoria.registrar(conversa.sessao, "voce", texto)
-                if resposta.texto:
-                    memoria.registrar(conversa.sessao, "assistente", resposta.texto)
-            conversa.custo_total += resposta.custo_usd
-            yield _evento({"tipo": "fim", "texto": resposta.texto, "recusada": resposta.recusada,
-                           "modelo": resposta.modelo, "custo": resposta.custo_usd,
-                           "custo_total": conversa.custo_total})
-        except (cofre.ChaveAusente, cofre.CofreIndisponivel, anthropic.APIError) as e:
-            yield _evento({"tipo": "erro", "texto": erros.explicar(e)})
-        except ValueError:
-            # o SDK não conseguiu ler o pedido de ferramenta que o modelo mandou
-            yield _evento({"tipo": "erro", "texto": "A resposta veio embaralhada. Pode mandar de novo?"})
+            while (item := fila.get()) is not None:
+                yield _evento(item)
+            terminou = True
         finally:
-            conversa.trava.release()
+            if not terminou:            # a página fechou no meio: para tudo
+                gate.PARADO.set()
 
     return StreamingResponse(eventos(), media_type="text/event-stream",
                              headers={"Cache-Control": "no-store"})
 
 
+@app.post("/api/confirmar")
+def confirmar(pedido: Resposta, x_token: str | None = Header(None)) -> dict:
+    _checar(x_token)
+    pendente = conversa.pendentes.get(pedido.id)
+    if pendente is None:
+        raise HTTPException(404, "Essa pergunta já foi respondida ou expirou.")
+    pendente[1] = pedido.resposta if pedido.resposta in ("sim", "sempre", "nao") else "nao"
+    pendente[0].set()
+    return {"ok": True}
+
+
+@app.post("/api/parar")
+def parar(x_token: str | None = Header(None)) -> dict:
+    _checar(x_token)
+    gate.PARADO.set()
+    return {"ok": True}
+
+
+@app.get("/api/registro")
+def registro(dia: str = "", x_token: str | None = Header(None)) -> dict:
+    _checar(x_token)
+    if dia and not re.fullmatch(r"\d{4}-\d{2}-\d{2}", dia):
+        raise HTTPException(400, "Data inválida.")
+    return {"eventos": gate.ler_registro(dia or None), "arquivo": str(memoria.PASTA_DADOS / "auditoria.jsonl"),
+            "gasto_hoje": gate.gasto_hoje()}
+
+
+@app.get("/api/config")
+def ver_config(x_token: str | None = Header(None)) -> dict:
+    _checar(x_token)
+    try:
+        ajustes = config.ler()
+    except config.ConfigErrada as e:
+        return {"erro": str(e), "arquivo": str(config.arquivo())}
+    return {"pastas": [str(p) for p in ajustes["pastas"]], "limite_diario_usd": ajustes["limite_diario_usd"],
+            "arquivo": str(config.arquivo())}
+
+
 @app.post("/api/nova")
 def nova(x_token: str | None = Header(None)) -> dict:
     _checar(x_token)
+    gate.PARADO.set()                    # se ainda estiver respondendo, para antes de zerar
     with conversa.trava:
         conversa.zerar()
     return {"ok": True}

@@ -1,6 +1,6 @@
 # Lid · assistente pessoal do Pedro
 
-Fase atual: **2 · Memória**.
+Fase atual: **3 · Mãos que só leem**.
 
 ## Abrir a Lid
 Dê dois cliques em **`iniciar.bat`**, dentro de `C:\Lid`.
@@ -12,7 +12,39 @@ Na página:
 - **Nova conversa** limpa a tela; o que a Lid guardou na memória continua;
 - **Memória** mostra tudo o que ela sabe sobre você, com a data, e deixa você esquecer um fato,
   apagar as conversas de um período ou baixar uma cópia de tudo;
+- **Registro** mostra tudo o que a Lid fez em cada dia, o gasto do dia e as pastas que ela pode ler;
+- enquanto ela responde, o botão vira **Parar ✋** (ou aperte **Esc**): ela para na hora;
 - Enter envia, Shift+Enter pula linha.
+
+## O que a Lid pode ver no seu computador (só olha, nunca mexe)
+- **"O que tem na minha pasta?"**: lista os arquivos da pasta liberada.
+- **"O que está ocupando espaço?"**: mostra os maiores arquivos, as maiores pastas e os caches.
+  Ela **nunca apaga nada**: só mostra, e você decide.
+- **"Quais programas estão abertos?"** e **"Como está o computador?"**: memória, processador,
+  disco e há quanto tempo ele está ligado.
+- **"O que você fez hoje?"**: ela lê o próprio registro.
+
+Ela só lê as pastas que você liberar. Senhas, chaves (`.env`, `.ssh`, cofres) e pastas do navegador
+ficam bloqueadas mesmo dentro de uma pasta liberada.
+
+Algumas ações pedem a sua confirmação com um cartão **"Posso fazer isto?"** na conversa.
+Hoje só o **esquecer um fato** pede. Quem decide é sempre você, com um clique.
+
+### Escolher as pastas e o teto de gasto
+Na primeira vez que abre, a Lid cria o arquivo `C:\Lid\dados\config.toml`.
+Abra com o Bloco de Notas (botão direito → Abrir com → Bloco de Notas):
+
+```toml
+pastas = ['C:\Users\Pedro\Downloads']
+limite_diario_usd = 0.50
+```
+
+- `pastas`: as pastas que ela pode ler. Para liberar mais de uma, separe por vírgula,
+  cada uma entre aspas simples: `pastas = ['C:\Users\Pedro\Downloads', 'D:\Fotos']`.
+- `limite_diario_usd`: o teto de gasto por dia. Passou disso, ela para até o dia seguinte.
+
+Depois de salvar, feche a janela preta e abra o `iniciar.bat` de novo.
+Esse arquivo fica na pasta `dados`, então atualizar a Lid pelo ZIP não apaga as suas escolhas.
 
 ## Como a memória funciona
 - **"Lembra que meu café favorito é espresso"**: ela guarda um fato. Aparece 🧠 na resposta.
@@ -74,8 +106,10 @@ cd C:\Lid
 uv sync
 ```
 
-O `uv sync` baixa o Python e as bibliotecas `anthropic` (oficial, para falar com o Claude)
-e `keyring` (para usar o cofre do Windows). Tudo fica em `C:\Lid\.venv`.
+O `uv sync` baixa o Python e as bibliotecas `anthropic` (oficial, para falar com o Claude),
+`keyring` (para usar o cofre do Windows), `fastapi` e `uvicorn` (a página de conversa) e,
+desde a Fase 3, `psutil` (lê o uso de memória, disco e os programas abertos; só lê).
+Tudo fica em `C:\Lid\.venv`: apagar essa pasta remove todas elas.
 
 ### 4. Guardar a chave no cofre do Windows
 
@@ -100,14 +134,12 @@ Lid: Oi, Pedro! ...
 (modelo claude-sonnet-5-5 · 40 tokens de entrada, 30 de saída · custo ≈ US$ 0.00038)
 ```
 
-## Portão da Fase 2
-- [ ] diga "lembra que meu café favorito é …", **feche a janela preta**, abra o `iniciar.bat` de novo
-      e pergunte "qual é o meu café favorito?": ela sabe, e diz de quando é
-- [ ] fale de uma reunião (com acento) e, numa conversa nova, pergunte sobre a "reuniao" (sem acento):
-      ela acha e cita a data
-- [ ] diga outro café favorito: ela pergunta qual vale antes de trocar
-- [ ] "o que você sabe sobre mim?" bate com o painel **Memória**
-- [ ] pelo painel, esqueça um fato: ele some da lista e ela não lembra mais
+## Portão da Fase 3
+- [ ] peça "o que está ocupando espaço na minha pasta?": ela responde com números de verdade e diz que não apagou nada
+- [ ] peça uma pasta **fora** da liberada (por exemplo "lista o C:\Windows"): ela recusa e explica como liberar
+- [ ] peça "conta de 1 até 500, um por linha" e aperte **Parar ✋** (ou Esc) no meio: ela para na hora
+- [ ] diga "esquece o meu café favorito": aparece o cartão **Posso fazer isto?**; clique **Não** e confira que o fato continua no painel **Memória**
+- [ ] abra **Registro**: tudo o que ela fez hoje está lá, com hora e resultado
 
 ## Comandos
 | Comando | O que faz |
@@ -128,4 +160,6 @@ Lid: Oi, Pedro! ...
 | `Não consegui falar com a Anthropic` | confira a internet |
 | `A porta 8765 já está em uso` | a Lid já está aberta em outra janela preta: feche-a e abra de novo |
 | `Não consegui falar com a Lid` (na página) | a janela preta foi fechada: abra o `iniciar.bat` |
+| `Chegamos no teto de gasto de hoje` | é o limite diário: ela volta amanhã, ou aumente `limite_diario_usd` no `config.toml` |
+| `O arquivo ... config.toml tem um erro` | confira as aspas simples e os colchetes em `pastas = ['...']` |
 | a janela preta abre e fecha | abra o PowerShell, rode `cd C:\Lid` e `uv run python -m lid servidor` e me mande o erro |

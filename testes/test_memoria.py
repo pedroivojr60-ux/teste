@@ -7,6 +7,10 @@ from fastapi.testclient import TestClient
 from lid import cerebro, ferramentas, memoria, servidor
 
 
+def _executar(nome, entrada):
+    return ferramentas.executar(nome, entrada, lambda texto, risco: "sim", set(), 0.50)
+
+
 @pytest.fixture(autouse=True)
 def arquivo(monkeypatch, tmp_path):
     caminho = tmp_path / "memoria.db"
@@ -73,20 +77,20 @@ def test_apagar_periodo_e_exportar():
 
 
 def test_ferramenta_lembrar_e_frase_na_tela():
-    resultado, frase = ferramentas.executar("lembrar", {"chave": "Café", "valor": "espresso"})
+    resultado, frase = _executar("lembrar", {"chave": "Café", "valor": "espresso"})
     assert resultado == "Guardado: café = espresso." and frase.startswith("🧠")
-    resultado, frase = ferramentas.executar("lembrar", {"chave": "café", "valor": "coado"})
+    resultado, frase = _executar("lembrar", {"chave": "café", "valor": "coado"})
     assert resultado.startswith("CONTRADIÇÃO") and "qual vale" in frase
 
 
 def test_ferramenta_com_entrada_quebrada():
-    resultado, _ = ferramentas.executar("lembrar", {"chave": 5})
+    resultado, _ = _executar("lembrar", {"chave": 5})
     assert resultado.startswith("Erro")
-    assert ferramentas.executar("apagar_tudo", {})[0].startswith("Ferramenta desconhecida")
+    assert _executar("apagar_tudo", {})[0].startswith("Ferramenta desconhecida")
 
 
 def test_servidor_guarda_a_conversa_e_mostra_a_memoria(monkeypatch):
-    def falso(mensagens, sistema="", esforco="low", ferramentas=None, executar=None, cliente=None):
+    def falso(mensagens, sistema="", esforco="low", ferramentas=None, executar=None, cliente=None, parar=None):
         # a mensagem chega com o bloco de memória antes do texto do Pedro
         assert mensagens[-1]["content"][0]["text"].startswith("<memoria>")
         yield cerebro.Acao(executar("lembrar", {"chave": "café favorito", "valor": "espresso"})[1])

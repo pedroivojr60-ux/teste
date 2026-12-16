@@ -69,6 +69,17 @@
     border: 1px solid var(--borda); background: var(--fundo); color: var(--texto); min-height: 44px;
   }
   form button { background: var(--destaque); color: var(--destaque-texto); border: none; padding: 0 18px; }
+  form button.parar { background: var(--erro); color: var(--cartao); }
+  .confirmar { display: block; margin: 8px 0; padding: 10px 12px; border-radius: 10px;
+    border: 1px solid var(--borda); background: var(--fundo); white-space: normal; }
+  .confirmar.R { border-color: var(--erro); }
+  .confirmar p { margin: 0 0 8px; }
+  .confirmar .linha button.sim { background: var(--destaque); color: var(--destaque-texto); border: none; }
+  .confirmar small { color: var(--suave); }
+  .evento { padding: 6px 0; border-top: 1px solid var(--borda); font-size: 14px; overflow-wrap: anywhere; }
+  .evento small { color: var(--suave); }
+  .selo { display: inline-block; min-width: 1.6em; text-align: center; border-radius: 6px; font-size: 12px;
+    padding: 0 4px; margin-right: 4px; border: 1px solid var(--borda); }
 </style>
 </head>
 <body>
@@ -76,6 +87,7 @@
   <h1>Lid</h1>
   <button id="nova" type="button">Nova conversa</button>
   <button id="abrir-memoria" type="button">Memória</button>
+  <button id="abrir-registro" type="button">Registro</button>
   <span class="gasto" id="gasto">Gasto desta conversa: US$ 0,0000</span>
 </header>
 <main id="rolagem">
@@ -98,10 +110,18 @@
   <div class="linha"><button id="exportar" type="button">Baixar tudo (arquivo .json)</button></div>
   <p id="aviso-memoria"></p>
 </dialog>
+<dialog id="registro">
+  <div class="linha"><h2>O que a Lid fez</h2><button id="fechar-registro" type="button" style="margin-left:auto">Fechar</button></div>
+  <p class="dica">Toda ferramenta que a Lid usa fica anotada aqui, e ninguém apaga: <span id="arquivo-registro"></span></p>
+  <div class="linha"><label>Dia <input type="date" id="registro-dia"></label><span class="dica" id="gasto-hoje"></span></div>
+  <div id="lista-registro"></div>
+  <p class="dica" style="margin-top:12px">Pastas que a Lid pode ler: <span id="pastas"></span><br>Para mudar, edite <span id="arquivo-config"></span> e abra a Lid de novo.</p>
+</dialog>
 <form id="form">
   <div class="caixa">
     <textarea id="entrada" rows="1" placeholder="Escreva para a Lid… (Enter envia, Shift+Enter pula linha)" autofocus></textarea>
     <button id="enviar" type="submit">Enviar</button>
+    <button id="parar" type="button" class="parar" hidden title="Atalho: tecla Esc">Parar ✋</button>
   </div>
 </form>
 <script>
@@ -119,6 +139,7 @@
   const entrada = document.getElementById("entrada");
   const enviar = document.getElementById("enviar");
   const gasto = document.getElementById("gasto");
+  const botaoParar = document.getElementById("parar");
   const SEM_SERVIDOR = "Não consegui falar com a Lid. A janela preta do iniciar.bat ainda está aberta? Se fechou, abra o iniciar.bat de novo.";
 
   const dolar = (v, casas) => "US$ " + v.toFixed(casas).replace(".", ",");
@@ -145,6 +166,9 @@
     const resposta = bolha("lid pensando", "");
     let corpo = resposta.querySelector(".corpo");
     enviar.disabled = true;
+    enviar.hidden = true;
+    botaoParar.hidden = false;
+    botaoParar.disabled = false;
     let terminou = false;
     try {
       const r = await fetch("/api/mensagem", {
@@ -183,6 +207,12 @@
             const resto = document.createElement("span");
             resposta.insertBefore(resto, acao.nextSibling);
             corpo = resto;
+          } else if (ev.tipo === "confirmar") {
+            resposta.classList.remove("pensando");
+            resposta.insertBefore(cartaoConfirmar(ev), corpo.nextSibling);
+          } else if (ev.tipo === "confirmado") {
+            const cartao = resposta.querySelector('[data-id="' + ev.id + '"]');
+            if (cartao) cartao.querySelectorAll("button").forEach((b) => (b.disabled = true));
           } else if (ev.tipo === "fim") {
             terminou = true;
             resposta.classList.remove("pensando");
@@ -194,7 +224,7 @@
             }
             const info = document.createElement("span");
             info.className = "info";
-            info.textContent = dolar(ev.custo, 4) + " · " + ev.modelo;
+            info.textContent = (ev.parada ? "✋ Parado por você · " : "") + dolar(ev.custo, 4) + " · " + ev.modelo;
             resposta.appendChild(info);
             gasto.textContent = "Gasto desta conversa: " + dolar(ev.custo_total, 4);
           } else if (ev.tipo === "erro") {
@@ -215,9 +245,53 @@
       mostrarErro(SEM_SERVIDOR);
     } finally {
       enviar.disabled = false;
+      enviar.hidden = false;
+      botaoParar.hidden = true;
       entrada.focus();
     }
   }
+
+  // cartão "posso fazer isso?": quem decide é o Pedro, com um clique
+  function cartaoConfirmar(ev) {
+    const cartao = document.createElement("span");
+    cartao.className = "confirmar " + ev.risco;
+    cartao.dataset.id = ev.id;
+    const p = document.createElement("p");
+    p.textContent = (ev.risco === "R" ? "⚠️ Ação sem volta. " : "") + "Posso fazer isto? " + ev.texto;
+    const linha = document.createElement("span");
+    linha.className = "linha";
+    const opcoes = [["sim", "Sim"], ...(ev.sempre ? [["sempre", "Sim, e não pergunte de novo até fechar a Lid"]] : []), ["nao", "Não"]];
+    for (const [valor, rotulo] of opcoes) {
+      const b = document.createElement("button");
+      b.type = "button";
+      b.textContent = rotulo;
+      if (valor === "sim") b.className = "sim";
+      b.addEventListener("click", async () => {
+        cartao.querySelectorAll("button").forEach((x) => (x.disabled = true));
+        const nota = document.createElement("small");
+        nota.textContent = valor === "nao" ? "Você disse não." : "Você confirmou.";
+        cartao.appendChild(nota);
+        try {
+          await fetch("/api/confirmar", { method: "POST", headers: cabecalho(), body: JSON.stringify({ id: ev.id, resposta: valor }) });
+        } catch (e) { mostrarErro(SEM_SERVIDOR); }
+      });
+      linha.appendChild(b);
+    }
+    cartao.append(p, linha);
+    return cartao;
+  }
+
+  async function parar() {
+    if (botaoParar.hidden) return;
+    botaoParar.disabled = true;
+    try {
+      await fetch("/api/parar", { method: "POST", headers: { "x-token": token || "" } });
+    } catch (e) { mostrarErro(SEM_SERVIDOR); }
+  }
+  botaoParar.addEventListener("click", parar);
+  document.addEventListener("keydown", (ev) => {
+    if (ev.key === "Escape" && !document.querySelector("dialog[open]")) parar();
+  });
 
   document.getElementById("form").addEventListener("submit", (ev) => {
     ev.preventDefault();
@@ -309,6 +383,59 @@
       avisoMemoria.textContent = SEM_SERVIDOR;
     }
   });
+
+  // ---------- janela do registro ----------
+  const janelaRegistro = document.getElementById("registro");
+  const campoDia = document.getElementById("registro-dia");
+
+  async function carregarRegistro() {
+    const alvo = document.getElementById("lista-registro");
+    alvo.textContent = "Carregando…";
+    try {
+      const [r, c] = await Promise.all([
+        fetch("/api/registro?dia=" + encodeURIComponent(campoDia.value), { headers: cabecalho() }),
+        fetch("/api/config", { headers: cabecalho() }),
+      ]);
+      if (!r.ok || !c.ok) throw new Error();
+      const dados = await r.json();
+      const ajustes = await c.json();
+      document.getElementById("arquivo-registro").textContent = dados.arquivo;
+      document.getElementById("gasto-hoje").textContent = "Gasto de hoje com a API: " + dolar(dados.gasto_hoje, 4) +
+        (ajustes.limite_diario_usd ? " de " + dolar(ajustes.limite_diario_usd, 2) : "");
+      document.getElementById("pastas").textContent = ajustes.erro || ajustes.pastas.join(" · ") || "nenhuma";
+      document.getElementById("arquivo-config").textContent = ajustes.arquivo;
+      alvo.textContent = "";
+      if (!dados.eventos.length) alvo.innerHTML = '<p class="dica">Nada registrado nesse dia.</p>';
+      const nomes = { V: "só leu", A: "mudou algo", R: "sem volta", "-": "" };
+      for (const e of dados.eventos) {
+        const linha = document.createElement("div");
+        linha.className = "evento";
+        const selo = document.createElement("span");
+        selo.className = "selo";
+        selo.textContent = e.risco;
+        selo.title = nomes[e.risco] || "";
+        const hora = document.createElement("small");
+        hora.textContent = e.quando.slice(11, 16) + " · ";
+        const res = document.createElement("small");
+        res.textContent = " → " + e.resultado;
+        linha.append(selo, hora, e.acao, res);
+        alvo.appendChild(linha);
+      }
+    } catch (e) {
+      alvo.textContent = SEM_SERVIDOR;
+    }
+  }
+
+  document.getElementById("abrir-registro").addEventListener("click", () => {
+    if (!campoDia.value) {
+      const d = new Date();
+      campoDia.value = new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 10);
+    }
+    janelaRegistro.showModal();
+    carregarRegistro();
+  });
+  campoDia.addEventListener("change", carregarRegistro);
+  document.getElementById("fechar-registro").addEventListener("click", () => janelaRegistro.close());
 
   document.getElementById("exportar").addEventListener("click", async () => {
     try {

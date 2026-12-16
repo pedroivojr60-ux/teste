@@ -21,7 +21,7 @@ def _eventos(resposta) -> list[dict]:
 
 
 def _cerebro_falso(monkeypatch, recusada=False, erro=None):
-    def falso(mensagens, sistema="", esforco="low", ferramentas=None, executar=None, cliente=None):
+    def falso(mensagens, sistema="", esforco="low", ferramentas=None, executar=None, cliente=None, parar=None):
         if erro:
             raise erro
         yield "Oi, "

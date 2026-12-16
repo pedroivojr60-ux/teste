@@ -35,6 +35,8 @@ class Resposta:
     # mensagens que esta resposta acrescenta depois da pergunta (idas e vindas com ferramentas
     # e a resposta final), prontas para o histórico
     novas: list[dict] = field(default_factory=list)
+    # a pessoa apertou Parar: a resposta fica pela metade e não entra no histórico
+    parada: bool = False
 
 
 @dataclass
@@ -121,13 +123,16 @@ MAX_RODADAS = 5
 
 def pensar_aos_poucos(mensagens: list[dict], sistema: str = "", esforco: str = "low",
                       ferramentas: list[dict] | None = None, executar: Executor | None = None,
-                      cliente: anthropic.Anthropic | None = None) -> Iterator[str | Acao | Resposta]:
+                      cliente: anthropic.Anthropic | None = None,
+                      parar: Callable[[], bool] | None = None) -> Iterator[str | Acao | Resposta]:
     """Igual a pensar(), mas entrega o texto em pedaços enquanto a resposta é escrita.
 
     Os itens são str (um pedaço de texto), Acao (uma ferramenta que foi usada) e, por
     último, a Resposta completa. executar(nome, entrada) roda a ferramenta e devolve
-    (resultado para o modelo, frase para mostrar ao Pedro).
+    (resultado para o modelo, frase para mostrar ao Pedro). Se parar() ficar verdadeiro,
+    a Lid para no meio e devolve uma Resposta com parada=True.
     """
+    parar = parar or (lambda: False)
     cliente = cliente or _cliente()
     conversa = list(mensagens)
     novas: list[dict] = []
@@ -135,9 +140,21 @@ def pensar_aos_poucos(mensagens: list[dict], sistema: str = "", esforco: str = "
     gasto_total = 0.0
     textos: list[str] = []
     for _ in range(MAX_RODADAS):
+        interrompida = False
         with cliente.beta.messages.stream(**_parametros(conversa, sistema, esforco, ferramentas)) as fluxo:
-            yield from fluxo.text_stream
-            final = fluxo.get_final_message()
+            for pedaco in fluxo.text_stream:
+                if parar():
+                    interrompida = True
+                    break
+                yield pedaco
+            final = fluxo.current_message_snapshot if interrompida else fluxo.get_final_message()
+        if interrompida or parar():
+            # paga o que já veio (a conta é aproximada: a saída só é contada no fim do envio)
+            parcial = _montar(final)
+            yield Resposta("", final.model, entrada_total + parcial.tokens_entrada,
+                           saida_total + parcial.tokens_saida, gasto_total + parcial.custo_usd,
+                           parada=True)
+            return
         resposta = _montar(final)
         entrada_total += resposta.tokens_entrada
         saida_total += resposta.tokens_saida
@@ -155,9 +172,12 @@ def pensar_aos_poucos(mensagens: list[dict], sistema: str = "", esforco: str = "
             resultados.append({"type": "tool_result", "tool_use_id": uso.id, "content": resultado})
         novas += [turno, {"role": "user", "content": resultados}]
         conversa += novas[-2:]
+        if parar():
+            yield Resposta("", final.model, entrada_total, saida_total, gasto_total, parada=True)
+            return
     else:
         # a Lid ficou usando ferramentas sem parar: encerra com um aviso, sem guardar a rodada
-        yield Resposta("Me enrolei usando a memória. Pode repetir o pedido?", final.model,
+        yield Resposta("Me enrolei usando as ferramentas. Pode repetir o pedido?", final.model,
                        entrada_total, saida_total, gasto_total, recusada=True)
         return
     resposta.tokens_entrada, resposta.tokens_saida, resposta.custo_usd = entrada_total, saida_total, gasto_total
