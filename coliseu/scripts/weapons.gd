@@ -68,39 +68,96 @@ static func build_mesh(id: String) -> Node3D:
 	var root := Node3D.new()
 	root.name = "Weapon"
 	var g = Engine.get_main_loop().root.get_node("Game")
+	var blade_mat: Material = g.iron(0.5)
+	var dark: Material = g.iron(0.26)
+	var mid: Material = g.iron(0.36)
+	var grip: Material = g.leather_wrap()
+	var haft: Material = g.mat(Color(0.24, 0.15, 0.09), 0.0, 0.9, 0.0, 4, Color(0.12, 0.07, 0.04), 30.0)
+	var gem: Material = g.glow(Color(0.75, 0.05, 0.08), 1.5)
 	match id:
 		"espada_longa":
-			root.add_child(g.cylinder(0.025, 0.28, LEATHER, Vector3(0, -0.04, 0)))
-			root.add_child(g.sphere(0.04, GOLD, Vector3(0, -0.2, 0), 0.6, 0.4))
-			root.add_child(g.box(Vector3(0.3, 0.04, 0.05), GOLD, Vector3(0, 0.11, 0), 0.6, 0.4))
-			root.add_child(g.box(Vector3(0.055, 0.95, 0.014), STEEL, Vector3(0, 0.6, 0), 0.7, 0.35))
-			root.add_child(g.box(Vector3(0.03, 0.08, 0.014), STEEL, Vector3(0, 1.1, 0), 0.7, 0.35))
+			root.add_child(g.cylinder(0.026, 0.27, grip, Vector3(0, -0.04, 0), 6))
+			root.add_child(g.sphere(0.042, mid, Vector3(0, -0.2, 0)))
+			root.add_child(_spike(g, 0.018, 0.06, dark, Vector3(0, -0.26, 0), PI))
+			root.add_child(g.box(Vector3(0.3, 0.035, 0.045), mid, Vector3(0, 0.11, 0)))
+			root.add_child(_spike(g, 0.02, 0.07, mid, Vector3(-0.16, 0.09, 0), PI * 0.75, true))
+			root.add_child(_spike(g, 0.02, 0.07, mid, Vector3(0.16, 0.09, 0), -PI * 0.75, true))
+			root.add_child(g.box(Vector3(0.06, 0.06, 0.05), dark, Vector3(0, 0.12, 0)))
+			root.add_child(g.box(Vector3(0.026, 0.026, 0.056), gem, Vector3(0, 0.12, 0)))
+			root.add_child(g.extrude(_blade(0.062, 1.0, 0.13, 0.13), 0.016, blade_mat))
+			root.add_child(g.box(Vector3(0.012, 0.72, 0.018), dark, Vector3(0, 0.55, 0)))
 		"montante":
-			root.add_child(g.cylinder(0.028, 0.5, LEATHER, Vector3(0, -0.12, 0)))
-			root.add_child(g.sphere(0.05, DARK_STEEL, Vector3(0, -0.39, 0), 0.6, 0.4))
-			root.add_child(g.box(Vector3(0.48, 0.05, 0.06), DARK_STEEL, Vector3(0, 0.15, 0), 0.6, 0.4))
-			root.add_child(g.box(Vector3(0.07, 1.3, 0.016), STEEL, Vector3(0, 0.82, 0), 0.7, 0.35))
-			root.add_child(g.box(Vector3(0.035, 0.1, 0.016), STEEL, Vector3(0, 1.5, 0), 0.7, 0.35))
+			root.add_child(g.cylinder(0.028, 0.48, grip, Vector3(0, -0.12, 0), 6))
+			root.add_child(g.sphere(0.05, mid, Vector3(0, -0.39, 0)))
+			root.add_child(_spike(g, 0.02, 0.08, dark, Vector3(0, -0.46, 0), PI))
+			root.add_child(g.box(Vector3(0.5, 0.045, 0.05), mid, Vector3(0, 0.14, 0)))
+			for sx in [-1.0, 1.0]:
+				root.add_child(_spike(g, 0.025, 0.1, mid, Vector3(sx * 0.27, 0.11, 0), -sx * PI * 0.7, true))
+				root.add_child(_spike(g, 0.018, 0.08, dark, Vector3(sx * 0.07, 0.3, 0), -sx * PI * 0.5, true))
+			root.add_child(g.box(Vector3(0.08, 0.08, 0.06), dark, Vector3(0, 0.16, 0)))
+			root.add_child(g.box(Vector3(0.03, 0.03, 0.066), gem, Vector3(0, 0.16, 0)))
+			root.add_child(g.extrude(_blade(0.08, 1.42, 0.18, 0.18), 0.018, blade_mat))
+			root.add_child(g.box(Vector3(0.016, 1.0, 0.02), dark, Vector3(0, 0.75, 0)))
 		"machado_guerra":
-			root.add_child(g.cylinder(0.03, 1.4, WOOD, Vector3(0, 0.35, 0)))
-			root.add_child(g.box(Vector3(0.1, 0.14, 0.07), DARK_STEEL, Vector3(0, 0.95, 0), 0.6, 0.4))
-			root.add_child(g.box(Vector3(0.3, 0.34, 0.025), STEEL, Vector3(0.18, 0.95, 0), 0.7, 0.35))
-			root.add_child(g.box(Vector3(0.14, 0.06, 0.03), DARK_STEEL, Vector3(-0.1, 0.95, 0), 0.6, 0.4))
+			root.add_child(g.cylinder(0.03, 1.4, haft, Vector3(0, 0.35, 0), 6))
+			root.add_child(g.cylinder(0.034, 0.36, grip, Vector3(0, -0.12, 0), 6))
+			for y in [-0.31, 0.08, 0.6, 0.82]:
+				root.add_child(g.cylinder(0.037, 0.035, dark, Vector3(0, y, 0), 6))
+			root.add_child(g.box(Vector3(0.09, 0.2, 0.08), dark, Vector3(0, 0.95, 0)))
+			root.add_child(g.extrude(PackedVector2Array([Vector2(0.03, -0.08), Vector2(0.12, -0.12),
+				Vector2(0.2, -0.22), Vector2(0.27, -0.25), Vector2(0.31, -0.12), Vector2(0.33, 0.0),
+				Vector2(0.31, 0.12), Vector2(0.27, 0.25), Vector2(0.2, 0.22), Vector2(0.12, 0.12),
+				Vector2(0.03, 0.08)]), 0.026, blade_mat, Vector3(0, 0.95, 0)))
+			root.add_child(_spike(g, 0.035, 0.16, mid, Vector3(-0.1, 0.95, 0), PI * 0.5, true))
+			root.add_child(_spike(g, 0.03, 0.14, mid, Vector3(0, 1.1, 0), 0.0))
 		"machadinha":
-			root.add_child(g.cylinder(0.025, 0.62, WOOD, Vector3(0, 0.12, 0)))
-			root.add_child(g.box(Vector3(0.07, 0.09, 0.05), DARK_STEEL, Vector3(0, 0.4, 0), 0.6, 0.4))
-			root.add_child(g.box(Vector3(0.17, 0.2, 0.02), STEEL, Vector3(0.11, 0.4, 0), 0.7, 0.35))
+			root.add_child(g.cylinder(0.025, 0.62, haft, Vector3(0, 0.12, 0), 6))
+			root.add_child(g.cylinder(0.029, 0.2, grip, Vector3(0, -0.08, 0), 6))
+			root.add_child(g.cylinder(0.031, 0.03, dark, Vector3(0, 0.03, 0), 6))
+			root.add_child(g.box(Vector3(0.06, 0.12, 0.06), dark, Vector3(0, 0.4, 0)))
+			root.add_child(g.extrude(PackedVector2Array([Vector2(0.025, -0.05), Vector2(0.09, -0.07),
+				Vector2(0.15, -0.17), Vector2(0.2, -0.14), Vector2(0.21, 0.0), Vector2(0.19, 0.1),
+				Vector2(0.1, 0.08), Vector2(0.025, 0.05)]), 0.022, blade_mat, Vector3(0, 0.4, 0)))
+			root.add_child(_spike(g, 0.02, 0.07, mid, Vector3(-0.06, 0.4, 0), PI * 0.5, true))
 		"maca":
-			root.add_child(g.cylinder(0.026, 0.8, WOOD, Vector3(0, 0.15, 0)))
-			root.add_child(g.cylinder(0.035, 0.12, LEATHER, Vector3(0, -0.12, 0)))
-			root.add_child(g.sphere(0.1, DARK_STEEL, Vector3(0, 0.6, 0), 0.6, 0.4))
-			for i in 4:
-				var fl: MeshInstance3D = g.box(Vector3(0.24, 0.18, 0.025), STEEL, Vector3(0, 0.6, 0), 0.7, 0.35)
-				fl.rotation.y = i * PI / 4.0
+			root.add_child(g.cylinder(0.026, 0.8, haft, Vector3(0, 0.15, 0), 6))
+			root.add_child(g.cylinder(0.032, 0.3, grip, Vector3(0, -0.08, 0), 6))
+			root.add_child(g.sphere(0.04, mid, Vector3(0, -0.26, 0)))
+			root.add_child(g.cylinder(0.036, 0.05, dark, Vector3(0, 0.48, 0), 6))
+			root.add_child(g.sphere(0.075, dark, Vector3(0, 0.62, 0)))
+			for i in 6:
+				var fl: MeshInstance3D = g.extrude(PackedVector2Array([Vector2(0.0, -0.1),
+					Vector2(0.13, -0.05), Vector2(0.14, 0.06), Vector2(0.0, 0.13)]), 0.018, blade_mat, Vector3(0, 0.62, 0))
+				fl.rotation.y = i * PI / 3.0
 				root.add_child(fl)
+			root.add_child(_spike(g, 0.03, 0.16, mid, Vector3(0, 0.8, 0), 0.0))
 		"martelo":
-			root.add_child(g.cylinder(0.03, 1.35, WOOD, Vector3(0, 0.3, 0)))
-			root.add_child(g.box(Vector3(0.3, 0.14, 0.14), DARK_STEEL, Vector3(0.04, 0.95, 0), 0.6, 0.4))
-			root.add_child(g.box(Vector3(0.14, 0.05, 0.05), STEEL, Vector3(-0.17, 0.95, 0), 0.7, 0.35))
-			root.add_child(g.box(Vector3(0.04, 0.16, 0.04), STEEL, Vector3(0, 1.1, 0), 0.7, 0.35))
+			root.add_child(g.cylinder(0.03, 1.35, haft, Vector3(0, 0.3, 0), 6))
+			root.add_child(g.cylinder(0.034, 0.34, grip, Vector3(0, -0.1, 0), 6))
+			for sx in [-1.0, 1.0]:
+				root.add_child(g.box(Vector3(0.012, 0.3, 0.05), dark, Vector3(sx * 0.03, 0.78, 0)))
+			root.add_child(g.box(Vector3(0.24, 0.13, 0.13), dark, Vector3(0.05, 0.96, 0)))
+			root.add_child(g.box(Vector3(0.03, 0.15, 0.15), mid, Vector3(0.18, 0.96, 0)))
+			for k in 4:
+				var off := Vector3(0.2, 0.96 + (0.035 if k < 2 else -0.035), 0.035 if k % 2 == 0 else -0.035)
+				root.add_child(_spike(g, 0.022, 0.05, mid, off, -PI * 0.5, true))
+			root.add_child(g.extrude(PackedVector2Array([Vector2(0.0, -0.04), Vector2(-0.18, -0.03),
+				Vector2(-0.3, -0.1), Vector2(-0.22, 0.02), Vector2(0.0, 0.05)]), 0.03, blade_mat, Vector3(-0.06, 0.96, 0)))
+			root.add_child(_spike(g, 0.03, 0.16, mid, Vector3(0.05, 1.1, 0), 0.0))
 	return root
+
+
+## Contorno de lâmina com ponta.
+static func _blade(width: float, length: float, start: float, tip: float) -> PackedVector2Array:
+	var w := width * 0.5
+	return PackedVector2Array([
+		Vector2(-w, start), Vector2(w, start), Vector2(w * 0.85, start + length - tip),
+		Vector2(0, start + length), Vector2(-w * 0.85, start + length - tip)])
+
+
+## Espeto (cone de 4 lados). rot gira em Z; side=true deita o espeto.
+static func _spike(g, radius: float, height: float, m: Material, pos: Vector3, rot: float, _side := false) -> MeshInstance3D:
+	var c: MeshInstance3D = g.cone(radius, height, m)
+	var pivot := Transform3D(Basis(Vector3.BACK, rot), pos)
+	c.transform = pivot * Transform3D(Basis.IDENTITY, Vector3(0, height * 0.5, 0))
+	return c

@@ -1,10 +1,8 @@
 extends Node3D
 ## Fluxo do jogo: menu, ondas de inimigos, pontuação, pausa e derrota.
 
-const BOT_NAMES := ["Brutus", "Cássio", "Draco", "Flávio", "Gaius", "Lúcio", "Marco", "Otávio",
-	"Quinto", "Rufus", "Sérgio", "Tito", "Varo", "Spurius", "Décimo", "Aurélio"]
-const TUNICS := [Color(0.62, 0.14, 0.1), Color(0.2, 0.3, 0.55), Color(0.3, 0.42, 0.2),
-	Color(0.45, 0.3, 0.55), Color(0.55, 0.42, 0.18), Color(0.25, 0.25, 0.27)]
+const BOT_NAMES := ["Malrik", "Vorn", "Aldric", "Grimwald", "Hrothgar", "Cedric", "Mordren", "Baldric",
+	"Osric", "Valen", "Ragnor", "Thane", "Ulric", "Wulfric", "Edric", "Corvin", "Sir Morgath", "Lorde Vex"]
 
 var arena: Arena
 var world: Node3D
@@ -138,7 +136,7 @@ func _wave_size(w: int) -> int:
 func _spawn_bot(index: int, skill: float, demo: bool) -> void:
 	var b := Bot.new()
 	var hp := 70.0 + wave * 6.0
-	b.setup(randi() % Weapons.count(), clampf(skill, 0.05, 0.95), TUNICS[randi() % TUNICS.size()],
+	b.setup(randi() % Weapons.count(), clampf(skill, 0.05, 0.95), CharacterModel.random_outfit(),
 		BOT_NAMES[randi() % BOT_NAMES.size()], hp)
 	world.add_child(b)
 	if demo:

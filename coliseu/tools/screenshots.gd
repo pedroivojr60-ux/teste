@@ -22,6 +22,8 @@ func _ready() -> void:
 	main.start_game(0)
 	await _wait(6.0)
 	var p: Player = Game.player
+	p.max_health = 100000.0   # imortal só para a sessão de fotos
+	p.health = p.max_health
 	var bot: Bot = main.bots[0]
 	bot.global_position = p.global_position + Vector3(0.6, 0, -3.2)
 	aim_target = bot
@@ -48,7 +50,7 @@ func _ready() -> void:
 	main.wave = 5
 	for i in 4:
 		main._spawn_bot(i, 0.6, false)
-	await _wait(4.5)
+	await _wait(5.5)
 	var near_bot: Bot = main._alive_bots()[0]
 	near_bot.global_position = p.global_position + Vector3(0.4, 0, -2.4)
 	aim_target = near_bot

@@ -320,12 +320,12 @@ func receive_hit(attacker: Fighter, dmg: float, atk: int) -> String:
 			riposte_timer = 0.7
 			_spend(3.0)
 			Game.play_sfx("parry", impact)
-			Game.burst(impact - push * 0.5, Color(1.0, 0.85, 0.3), 16, 4.0)
+			Game.burst(impact - push * 0.5, Color(1.0, 0.7, 0.25), 18, 4.5, 6.0)
 			hit_blocked.emit(self, attacker, true)
 			return "parry"
 		_spend(dmg * 0.5 * float(attacker.weapon.get("block_drain", 1.0)))
 		Game.play_sfx("clang", impact)
-		Game.burst(impact - push * 0.5, Color(1.0, 0.8, 0.4), 8, 3.0)
+		Game.burst(impact - push * 0.5, Color(1.0, 0.65, 0.25), 10, 3.5, 5.0)
 		hit_blocked.emit(self, attacker, false)
 		velocity += push * 1.5
 		if stamina > 0.0:
@@ -338,7 +338,7 @@ func receive_hit(attacker: Fighter, dmg: float, atk: int) -> String:
 		_enter_stagger(0.3)   # levar golpe interrompe a preparação
 	velocity += push * 2.5
 	Game.play_sfx("hit", impact)
-	Game.burst(impact, Color(0.6, 0.05, 0.05), 18, 3.5)
+	Game.burst(impact, Color(0.45, 0.02, 0.03), 22, 3.5)
 	_take_damage(dmg, attacker)
 	return "hit"
 

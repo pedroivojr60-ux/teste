@@ -1,7 +1,7 @@
 # Coliseu ⚔️
 
 Jogo de combate medieval corpo a corpo em primeira pessoa, numa arena tipo coliseu.
-Visual low-poly e leve. Inspirado na "vibe" de jogos como Mordhau e Chivalry 2.
+Visual dark fantasy low-poly com texturas pixeladas geradas por shader: leve e sem arquivos de imagem.
 
 ![Menu](prints/01_menu.png)
 
@@ -38,6 +38,7 @@ para baixar os "modelos de exportação" (é só clicar em baixar). Depois, **Ex
 coliseu/
 ├── project.godot          configuração do projeto
 ├── scenes/main.tscn       cena principal (quase tudo é montado por código)
+├── shaders/               céu noturno e superfícies pixeladas (tijolo, pedra, couro, metal)
 ├── scripts/
 │   ├── game.gd            autoload: controles, sons sintetizados, materiais, efeitos
 │   ├── main.gd            fluxo do jogo: menu, ondas, pontos, pausa, derrota

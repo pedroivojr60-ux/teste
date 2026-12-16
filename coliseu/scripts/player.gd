@@ -35,7 +35,21 @@ func _ready() -> void:
 	# corpo do jogador: só aparece em outras câmeras e na sombra
 	model = CharacterModel.new()
 	add_child(model)
-	model.build(Color(0.75, 0.6, 0.2), 0)
+	var o := CharacterModel.Outfit.new()
+	o.tabard = Color(0.66, 0.62, 0.55)
+	o.cross = Color(0.55, 0.05, 0.05)
+	o.helmet = 0
+	o.cape_color = Color(0.3, 0.03, 0.04)
+	model.build(o)
+
+	# luz quente suave que acompanha o jogador, para ler os inimigos no escuro
+	var lantern := OmniLight3D.new()
+	lantern.light_color = Color(1.0, 0.72, 0.45)
+	lantern.omni_range = 8.0
+	lantern.omni_attenuation = 1.6
+	lantern.light_energy = 0.45
+	lantern.position = Vector3(0.3, 0.1, 0.3)
+	head.add_child(lantern)
 
 	viewmodel = Node3D.new()
 	viewmodel.scale = Vector3.ONE * 0.6

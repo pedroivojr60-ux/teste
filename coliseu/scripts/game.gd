@@ -67,48 +67,85 @@ func _add_mouse(action: String, button: MouseButton) -> void:
 
 
 # ---------------------------------------------------------------- Materiais
+# Todo material usa o shader "dark_surface", que desenha uma textura
+# pixelada (tijolo, calçamento, couro, metal gasto...) sem precisar de imagens.
 
-func mat(color: Color, metallic := 0.0, roughness := 0.9, emission := 0.0) -> StandardMaterial3D:
-	var key := "%s_%.2f_%.2f_%.2f" % [color.to_html(), metallic, roughness, emission]
+enum Pat { NOISE, BRICK, COBBLE, WRAP, PLANKS, METAL }
+
+const SURFACE_SHADER := preload("res://shaders/dark_surface.gdshader")
+
+
+func mat(color: Color, metallic := 0.0, roughness := 0.9, emission := 0.0,
+		pattern := Pat.NOISE, color2 := Color.BLACK, scale := 1.0, grime := 0.0) -> ShaderMaterial:
+	var key := "%s_%s_%.2f_%.2f_%.2f_%d_%.2f_%.2f" % [color.to_html(), color2.to_html(), metallic, roughness, emission, pattern, scale, grime]
 	if _materials.has(key):
 		return _materials[key]
-	var m := StandardMaterial3D.new()
-	m.albedo_color = color
-	m.metallic = metallic
-	m.roughness = roughness
-	if emission > 0.0:
-		m.emission_enabled = true
-		m.emission = color
-		m.emission_energy_multiplier = emission
+	var m := ShaderMaterial.new()
+	m.shader = SURFACE_SHADER
+	m.set_shader_parameter("albedo", color)
+	m.set_shader_parameter("albedo2", color2)
+	m.set_shader_parameter("pattern", pattern)
+	m.set_shader_parameter("scale", scale)
+	m.set_shader_parameter("metallic_v", metallic)
+	m.set_shader_parameter("roughness_v", roughness)
+	m.set_shader_parameter("emission_v", emission)
+	m.set_shader_parameter("grime", grime)
 	_materials[key] = m
 	return m
 
 
-func box(size: Vector3, color: Color, pos := Vector3.ZERO, metallic := 0.0, roughness := 0.9) -> MeshInstance3D:
+# Materiais prontos mais usados
+func iron(tone := 0.34) -> ShaderMaterial:
+	return mat(Color(tone, tone, tone * 1.08), 0.25, 0.55, 0.0, Pat.METAL, Color(0.3, 0.17, 0.1), 1.0)
+
+
+func cloth(color: Color) -> ShaderMaterial:
+	return mat(color, 0.0, 1.0, 0.0, Pat.NOISE)
+
+
+func leather_wrap(a := Color(0.32, 0.07, 0.06), b := Color(0.12, 0.07, 0.05), scale := 22.0) -> ShaderMaterial:
+	return mat(a, 0.0, 0.85, 0.0, Pat.WRAP, b, scale)
+
+
+func glow(color: Color, energy := 3.0) -> ShaderMaterial:
+	return mat(color, 0.0, 1.0, energy)
+
+
+func _resolve(c) -> Material:
+	if c is Material:
+		return c
+	return mat(c)
+
+
+func box(size: Vector3, color, pos := Vector3.ZERO, metallic := 0.0, roughness := 0.9) -> MeshInstance3D:
 	var mi := MeshInstance3D.new()
 	var bm := BoxMesh.new()
 	bm.size = size
 	mi.mesh = bm
-	mi.material_override = mat(color, metallic, roughness)
+	mi.material_override = color if color is Material else mat(color, metallic, roughness)
 	mi.position = pos
 	return mi
 
 
-func cylinder(radius: float, height: float, color: Color, pos := Vector3.ZERO, segments := 6, metallic := 0.0, roughness := 0.9) -> MeshInstance3D:
+func cylinder(radius: float, height: float, color, pos := Vector3.ZERO, segments := 6, metallic := 0.0, roughness := 0.9, top_radius := -1.0) -> MeshInstance3D:
 	var mi := MeshInstance3D.new()
 	var cm := CylinderMesh.new()
-	cm.top_radius = radius
+	cm.top_radius = radius if top_radius < 0.0 else top_radius
 	cm.bottom_radius = radius
 	cm.height = height
 	cm.radial_segments = segments
 	cm.rings = 1
 	mi.mesh = cm
-	mi.material_override = mat(color, metallic, roughness)
+	mi.material_override = color if color is Material else mat(color, metallic, roughness)
 	mi.position = pos
 	return mi
 
 
-func sphere(radius: float, color: Color, pos := Vector3.ZERO, metallic := 0.0, roughness := 0.9) -> MeshInstance3D:
+func cone(radius: float, height: float, color, pos := Vector3.ZERO, segments := 4) -> MeshInstance3D:
+	return cylinder(radius, height, color, pos, segments, 0.0, 0.9, 0.0)
+
+
+func sphere(radius: float, color, pos := Vector3.ZERO, metallic := 0.0, roughness := 0.9) -> MeshInstance3D:
 	var mi := MeshInstance3D.new()
 	var sm := SphereMesh.new()
 	sm.radius = radius
@@ -116,9 +153,72 @@ func sphere(radius: float, color: Color, pos := Vector3.ZERO, metallic := 0.0, r
 	sm.radial_segments = 8
 	sm.rings = 4
 	mi.mesh = sm
-	mi.material_override = mat(color, metallic, roughness)
+	mi.material_override = color if color is Material else mat(color, metallic, roughness)
 	mi.position = pos
 	return mi
+
+
+## Extruda um polígono 2D (plano XY) com espessura em Z. Ótimo para
+## lâminas, cabeças de machado, capas rasgadas e bandeiras.
+func extrude(points: PackedVector2Array, depth: float, color, pos := Vector3.ZERO) -> MeshInstance3D:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var hz := depth * 0.5
+	var tris := Geometry2D.triangulate_polygon(points)
+	for i in range(0, tris.size(), 3):
+		var a := points[tris[i]]
+		var b := points[tris[i + 1]]
+		var c := points[tris[i + 2]]
+		add_tri(st, Vector3(a.x, a.y, hz), Vector3(b.x, b.y, hz), Vector3(c.x, c.y, hz), Vector3(0, 0, 1))
+		add_tri(st, Vector3(a.x, a.y, -hz), Vector3(b.x, b.y, -hz), Vector3(c.x, c.y, -hz), Vector3(0, 0, -1))
+	var center := Vector2.ZERO
+	for p in points:
+		center += p
+	center /= points.size()
+	for i in points.size():
+		var p0 := points[i]
+		var p1 := points[(i + 1) % points.size()]
+		var e := p1 - p0
+		var nrm := Vector3(e.y, -e.x, 0).normalized()
+		var mid := (p0 + p1) * 0.5
+		if Vector2(nrm.x, nrm.y).dot(mid - center) < 0.0:
+			nrm = -nrm
+		var v0 := Vector3(p0.x, p0.y, hz)
+		var v1 := Vector3(p1.x, p1.y, hz)
+		var v2 := Vector3(p1.x, p1.y, -hz)
+		var v3 := Vector3(p0.x, p0.y, -hz)
+		add_tri(st, v0, v1, v2, nrm)
+		add_tri(st, v0, v2, v3, nrm)
+	var mi := MeshInstance3D.new()
+	mi.mesh = st.commit()
+	mi.material_override = color if color is Material else mat(color)
+	mi.position = pos
+	return mi
+
+
+## Adiciona um triângulo na ordem certa para ficar virado para "n".
+func add_tri(st: SurfaceTool, a: Vector3, b: Vector3, c: Vector3, n: Vector3) -> void:
+	var verts := [a, b, c] if (b - a).cross(c - a).dot(n) < 0.0 else [a, c, b]
+	for v in verts:
+		st.set_normal(n)
+		st.add_vertex(v)
+
+
+## Polígono de pano com a ponta de baixo rasgada (zigue-zague).
+func tattered(width: float, height: float, teeth := 5, depth := 0.12, seed_v := 0) -> PackedVector2Array:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = seed_v
+	var pts := PackedVector2Array()
+	pts.append(Vector2(-width * 0.5, 0))
+	pts.append(Vector2(width * 0.5, 0))
+	var steps := teeth * 2
+	for i in range(steps + 1):
+		var x := width * 0.5 - width * float(i) / steps
+		var y := -height + (0.0 if i % 2 == 0 else rng.randf_range(depth * 0.5, depth * 1.3))
+		if i % 2 == 0:
+			y -= rng.randf_range(0.0, depth * 0.5)
+		pts.append(Vector2(x, y))
+	return pts
 
 
 func set_layers(node: Node, layers: int) -> void:
@@ -130,13 +230,13 @@ func set_layers(node: Node, layers: int) -> void:
 
 # ---------------------------------------------------------------- Efeitos
 
-func burst(pos: Vector3, color: Color, amount := 14, speed := 3.5) -> void:
+func burst(pos: Vector3, color: Color, amount := 14, speed := 3.5, emission := 0.0) -> void:
 	if world == null:
 		return
 	var p := CPUParticles3D.new()
 	var bm := BoxMesh.new()
 	bm.size = Vector3(0.06, 0.06, 0.06)
-	bm.material = mat(color)
+	bm.material = mat(color, 0.0, 0.9, emission)
 	p.mesh = bm
 	p.amount = amount
 	p.lifetime = 0.7

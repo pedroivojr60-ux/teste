@@ -6,8 +6,7 @@ extends Fighter
 var skill := 0.4
 var aggressive := false
 var model: CharacterModel
-var tunic := Color(0.6, 0.15, 0.12)
-var helmet_style := 0
+var outfit: CharacterModel.Outfit
 
 var think_timer := 1.0
 var strafe_dir := 1.0
@@ -25,14 +24,13 @@ var bar_fill: MeshInstance3D
 var name_label: Label3D
 
 
-func setup(p_weapon: int, p_skill: float, p_tunic: Color, p_name: String, p_health: float) -> void:
+func setup(p_weapon: int, p_skill: float, p_outfit: CharacterModel.Outfit, p_name: String, p_health: float) -> void:
 	weapon_index = p_weapon
 	skill = p_skill
-	tunic = p_tunic
+	outfit = p_outfit
 	display_name = p_name
 	max_health = p_health
 	health = p_health
-	helmet_style = randi() % 3
 	move_speed = 3.9 + skill * 0.7
 
 
@@ -40,7 +38,7 @@ func _ready() -> void:
 	team = 1
 	model = CharacterModel.new()
 	add_child(model)
-	model.build(tunic, helmet_style)
+	model.build(outfit)
 	_build_bar()
 	super._ready()
 	model.hand.transform = idle_pose()

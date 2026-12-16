@@ -108,20 +108,20 @@ func _build_game_ui() -> void:
 	bottom.add_child(_label("VIDA", 18, Color(1, 0.85, 0.8)))
 	hp_ghost = _bar(bottom, Vector2(0, 24), Color(1, 0.9, 0.6), 22)
 	hp_fill = ColorRect.new()
-	hp_fill.color = Color(0.78, 0.12, 0.1)
+	hp_fill.color = Color(0.6, 0.05, 0.06)
 	hp_fill.size = Vector2(BAR_W, 22)
 	hp_ghost.add_child(hp_fill)
 	var stl := _label("VIGOR", 16, Color(0.85, 0.95, 0.8))
 	stl.position = Vector2(0, 54)
 	bottom.add_child(stl)
-	st_fill = _bar(bottom, Vector2(0, 76), Color(0.85, 0.75, 0.25), 12)
+	st_fill = _bar(bottom, Vector2(0, 76), Color(0.7, 0.62, 0.45), 12)
 
-	weapon_label = _label("", 22, Color(1, 0.92, 0.75))
+	weapon_label = _label("", 22, Color(0.85, 0.78, 0.68))
 	weapon_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	_place(weapon_label, Control.PRESET_BOTTOM_RIGHT, Vector2(-430, -80), Vector2(400, 60))
 	game_ui.add_child(weapon_label)
 
-	wave_label = _label("", 34, Color(1, 0.88, 0.6))
+	wave_label = _label("", 34, Color(0.85, 0.78, 0.68))
 	wave_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_place(wave_label, Control.PRESET_CENTER_TOP, Vector2(-300, 16), Vector2(600, 40))
 	game_ui.add_child(wave_label)
@@ -136,7 +136,7 @@ func _build_game_ui() -> void:
 	_place(crosshair, Control.PRESET_CENTER, Vector2(-30, -30), Vector2(60, 60))
 	game_ui.add_child(crosshair)
 
-	message_label = _label("", 64, Color(1, 0.85, 0.45))
+	message_label = _label("", 64, Color(0.85, 0.15, 0.12))
 	message_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_place(message_label, Control.PRESET_CENTER, Vector2(-500, -230), Vector2(1000, 80))
 	game_ui.add_child(message_label)
@@ -154,8 +154,8 @@ func _build_game_ui() -> void:
 func _panel(min_size: Vector2) -> PanelContainer:
 	var p := PanelContainer.new()
 	var sb := StyleBoxFlat.new()
-	sb.bg_color = Color(0.09, 0.06, 0.04, 0.88)
-	sb.border_color = Color(0.75, 0.56, 0.22)
+	sb.bg_color = Color(0.04, 0.03, 0.05, 0.9)
+	sb.border_color = Color(0.42, 0.06, 0.07)
 	sb.set_border_width_all(3)
 	sb.set_corner_radius_all(6)
 	sb.set_content_margin_all(28)
@@ -170,18 +170,18 @@ func _button(text: String, size := 26) -> Button:
 	b.add_theme_font_size_override("font_size", size)
 	b.custom_minimum_size = Vector2(0, size * 1.9)
 	var normal := StyleBoxFlat.new()
-	normal.bg_color = Color(0.25, 0.16, 0.08)
+	normal.bg_color = Color(0.11, 0.08, 0.1)
 	normal.set_corner_radius_all(4)
 	normal.set_content_margin_all(8)
 	var hover := normal.duplicate() as StyleBoxFlat
-	hover.bg_color = Color(0.45, 0.28, 0.1)
+	hover.bg_color = Color(0.32, 0.05, 0.06)
 	var pressed := normal.duplicate() as StyleBoxFlat
-	pressed.bg_color = Color(0.65, 0.42, 0.12)
+	pressed.bg_color = Color(0.5, 0.07, 0.08)
 	b.add_theme_stylebox_override("normal", normal)
 	b.add_theme_stylebox_override("hover", hover)
 	b.add_theme_stylebox_override("pressed", pressed)
 	b.add_theme_stylebox_override("focus", hover)
-	b.add_theme_color_override("font_color", Color(1, 0.92, 0.78))
+	b.add_theme_color_override("font_color", Color(0.86, 0.8, 0.7))
 	return b
 
 
@@ -195,13 +195,15 @@ func _build_menu() -> void:
 	var v := VBoxContainer.new()
 	v.add_theme_constant_override("separation", 10)
 	p.add_child(v)
-	var title := _label("COLISEU", 84, Color(0.95, 0.75, 0.3))
+	var title := _label("COLISEU", 84, Color(0.82, 0.76, 0.66))
+	title.add_theme_color_override("font_outline_color", Color(0.35, 0.02, 0.03))
+	title.add_theme_constant_override("outline_size", 18)
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	v.add_child(title)
-	var sub := _label("Sobreviva às ondas de gladiadores", 22, Color(0.9, 0.85, 0.75))
+	var sub := _label("Sangue e aço sob a lua roxa", 22, Color(0.7, 0.62, 0.75))
 	sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	v.add_child(sub)
-	v.add_child(_label("Escolha sua arma:", 22, Color(1, 0.9, 0.7)))
+	v.add_child(_label("Escolha sua arma:", 22, Color(0.85, 0.78, 0.68)))
 	var grid := GridContainer.new()
 	grid.columns = 2
 	grid.add_theme_constant_override("h_separation", 8)
@@ -263,7 +265,7 @@ func _build_pause() -> void:
 	pause_menu.set_anchors_preset(Control.PRESET_FULL_RECT)
 	add_child(pause_menu)
 	var v := _centered_panel(pause_menu)
-	var t := _label("PAUSA", 48, Color(0.95, 0.75, 0.3))
+	var t := _label("PAUSA", 48, Color(0.82, 0.76, 0.66))
 	t.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	v.add_child(t)
 	var resume := _button("Continuar")
@@ -284,7 +286,7 @@ func _build_death() -> void:
 	death_menu.set_anchors_preset(Control.PRESET_FULL_RECT)
 	add_child(death_menu)
 	var v := _centered_panel(death_menu)
-	var t := _label("VOCÊ CAIU", 56, Color(0.9, 0.2, 0.15))
+	var t := _label("VOCÊ CAIU", 56, Color(0.75, 0.08, 0.08))
 	t.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	v.add_child(t)
 	death_text = _label("", 24)
@@ -356,7 +358,7 @@ func _process(delta: float) -> void:
 		_ghost_ratio = move_toward(_ghost_ratio, hr, delta * 0.4) if _ghost_ratio > hr else hr
 		hp_ghost.size.x = BAR_W * _ghost_ratio
 		st_fill.size.x = BAR_W * clampf(p.stamina / p.max_stamina, 0.0, 1.0)
-		st_fill.color = Color(0.85, 0.75, 0.25) if p.stamina > 20.0 else Color(0.9, 0.35, 0.2)
+		st_fill.color = Color(0.7, 0.62, 0.45) if p.stamina > 20.0 else Color(0.9, 0.35, 0.2)
 		var w := p.weapon
 		var status := ""
 		if p.blocking:
