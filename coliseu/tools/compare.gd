@@ -5,6 +5,7 @@ var FRAC := 0.5
 
 func _ready() -> void:
 	var anims := ["Idle", "Walking_A", "1H_Melee_Attack_Chop", "Blocking"]
+	var kinds := []
 	for arg in OS.get_cmdline_user_args():
 		if arg.begins_with("--out="):
 			out_dir = arg.substr(6)
@@ -12,6 +13,8 @@ func _ready() -> void:
 			FRAC = float(arg.substr(7))
 		if arg.begins_with("--name="):
 			pass
+		if arg.begins_with("--kinds="):
+			kinds = Array(arg.substr(8).split(","))
 		if arg.begins_with("--anims="):
 			anims = Array(arg.substr(8).split(","))
 	var env := WorldEnvironment.new()
@@ -30,7 +33,7 @@ func _ready() -> void:
 			var c := KayCharacter.new()
 			add_child(c)
 			c.position = Vector3(-(anims.size() - 1) * 0.7 + i * 1.4, 0, 0)
-			c.build("knight" if j == 0 else "cavaleiro")
+			c.build(kinds[i] if i < kinds.size() else "cavaleiro")
 			c.set_weapon(Weapons.get_weapon(1 if String(anims[i]).begins_with("2H") or String(anims[i]).contains("two_handed") else 0))
 			var a: String = anims[i]
 			c.ap.play(a, 0.0)
@@ -38,7 +41,7 @@ func _ready() -> void:
 			c.ap.pause()
 	var cam := Camera3D.new()
 	add_child(cam)
-	cam.position = Vector3(0, 1.4, -6.5)
+	cam.position = Vector3(0, 1.6, -4.5)
 	cam.look_at(Vector3(0, 1.0, 0))
 	cam.current = true
 	await get_tree().create_timer(0.5).timeout

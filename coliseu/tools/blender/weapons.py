@@ -22,8 +22,8 @@ def material(name, color, metallic, roughness):
     return m
 
 MATS = {
-    "aco": material("aco", (0.6, 0.62, 0.66), 0.35, 0.42),          # aço escurecido
-    "fio": material("fio", (0.88, 0.9, 0.93), 0.4, 0.3),          # fio polido
+    "aco": material("aco", (0.62, 0.63, 0.66), 0.15, 0.55),          # aço escurecido
+    "fio": material("fio", (0.88, 0.9, 0.93), 0.2, 0.4),          # fio polido
     "ferro": material("ferro", (0.26, 0.26, 0.28), 0.3, 0.55),      # ferro negro
     "couro": material("couro", (0.48, 0.13, 0.09), 0.0, 0.75),      # couro vermelho-sangue
     "couro_escuro": material("couro_escuro", (0.2, 0.13, 0.09), 0.0, 0.8),

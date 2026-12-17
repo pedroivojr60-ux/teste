@@ -181,12 +181,18 @@ func _update_visuals(delta: float) -> void:
 
 
 func _update_forearms() -> void:
+	var inv := viewmodel.global_transform.affine_inverse()
+	var wrists: Array[Vector3] = []
+	for g in gauntlets:
+		wrists.append(inv * (g.global_transform * WRIST))
+	# a mão mais à direita usa o cotovelo direito (braços não se cruzam)
+	var right := 0 if wrists.size() < 2 or wrists[0].x >= wrists[1].x else 1
 	for k in forearms.size():
 		var f := forearms[k]
-		var wrist := viewmodel.global_transform.affine_inverse() * (gauntlets[k].global_transform * WRIST)
+		var wrist := wrists[k]
 		# o cotovelo acompanha um pouco a mão (braço não é de pau)
 		var hp := hand.transform.origin
-		var elbow: Vector3 = ELBOWS[k] + Vector3(hp.x - 0.28, hp.y - 1.1, 0.0) * 0.45
+		var elbow: Vector3 = ELBOWS[0 if k == right else 1] + Vector3(hp.x - 0.28, hp.y - 1.1, 0.0) * 0.45
 		var dir := elbow - wrist
 		if dir.length() < 0.01:
 			continue

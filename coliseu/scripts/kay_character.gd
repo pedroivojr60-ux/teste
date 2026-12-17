@@ -13,8 +13,8 @@ const G6_ANIMS := "res://assets/g6/anims_male.res"
 const G6_KINDS := {
 	"cavaleiro": {"parts": {"heavy_armor": Color(0.92, 0.9, 0.86), "heavy_boots": Color(0.85, 0.84, 0.8),
 		"heavy_gloves": Color(0.85, 0.84, 0.8), "heavy_helmet": Color(0.92, 0.9, 0.86)}},
-	"cavaleiro_negro": {"parts": {"heavy_armor": Color(0.3, 0.28, 0.3), "heavy_boots": Color(0.28, 0.26, 0.27),
-		"heavy_gloves": Color(0.3, 0.27, 0.27), "heavy_helmet": Color(0.32, 0.29, 0.3)}},
+	"cavaleiro_negro": {"parts": {"heavy_armor": Color(0.5, 0.5, 0.55), "heavy_boots": Color(0.42, 0.41, 0.44),
+		"heavy_gloves": Color(0.45, 0.44, 0.47), "heavy_helmet": Color(0.52, 0.52, 0.57)}},
 	"cavaleiro_sangue": {"parts": {"heavy_armor": Color(0.62, 0.3, 0.27), "heavy_boots": Color(0.35, 0.3, 0.3),
 		"heavy_gloves": Color(0.4, 0.32, 0.3), "medium_helmet": Color(0.45, 0.12, 0.1)}},
 	"mercenario": {"parts": {"medium_armor": Color(0.78, 0.8, 0.78), "medium_boots": Color.WHITE,
@@ -25,8 +25,8 @@ const G6_KINDS := {
 		"heavy_boots": Color(0.7, 0.66, 0.6), "heavy_gloves": Color(0.75, 0.7, 0.62), "heavy_helmet": Color(0.8, 0.7, 0.55)}},
 	"bandido": {"parts": {"light_armor": Color(0.75, 0.68, 0.62), "light_boots": Color.WHITE,
 		"light_gloves": Color.WHITE, "medium_helmet": Color(0.5, 0.42, 0.36)}},
-	"barbaro": {"parts": {"body_default": Color(0.95, 0.85, 0.8), "head_2": Color.WHITE, "hair_4": Color(0.5, 0.35, 0.25),
-		"light_armor_4": Color(0.6, 0.5, 0.42), "light_boots_2": Color.WHITE, "light_gloves_3": Color.WHITE}},
+	"barbaro": {"parts": {"body_default": Color(0.86, 0.72, 0.62), "head_6": Color(0.86, 0.72, 0.62), "hair_6": Color(0.75, 0.7, 0.66),
+		"light_armor_2": Color(0.55, 0.45, 0.38), "light_boots_2": Color.WHITE, "light_gloves_3": Color.WHITE}},
 }
 
 ## Bonecos KayKit originais (fonte das animações; usados só como reserva).
@@ -93,7 +93,7 @@ func build(p_kind: String) -> void:
 	_hit_overlay = StandardMaterial3D.new()
 	_hit_overlay.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	_hit_overlay.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	_hit_overlay.albedo_color = Color(1, 0.15, 0.1, 0.0)
+	_hit_overlay.albedo_color = Color(0.85, 0.08, 0.06, 0.0)
 	_collect_meshes(model)
 	for m in meshes:
 		m.material_overlay = _hit_overlay
@@ -171,7 +171,7 @@ func _build_g6() -> void:
 	_hit_overlay = StandardMaterial3D.new()
 	_hit_overlay.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	_hit_overlay.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	_hit_overlay.albedo_color = Color(1, 0.15, 0.1, 0.0)
+	_hit_overlay.albedo_color = Color(0.85, 0.08, 0.06, 0.0)
 	for m in meshes:
 		m.material_overlay = _hit_overlay
 	ap.playback_default_blend_time = 0.15
@@ -292,7 +292,7 @@ func set_cheering(on: bool) -> void:
 
 func animate(f: Fighter, delta: float) -> void:
 	_hit_flash = maxf(0.0, _hit_flash - delta * 5.0)
-	_hit_overlay.albedo_color.a = _hit_flash * 0.55
+	_hit_overlay.albedo_color.a = _hit_flash * 0.32
 
 	if _spawn_time > 0.0:
 		_spawn_time -= delta

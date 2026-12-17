@@ -200,7 +200,7 @@ func _build_menu() -> void:
 	title.add_theme_constant_override("outline_size", 18)
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	v.add_child(title)
-	var sub := _label("Sangue e aço sob a lua roxa", 22, Color(0.7, 0.62, 0.75))
+	var sub := _label("Sangue e aço sob o sol da arena", 22, Color(0.85, 0.75, 0.6))
 	sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	v.add_child(sub)
 	v.add_child(_label("Escolha sua arma:", 22, Color(0.85, 0.78, 0.68)))
