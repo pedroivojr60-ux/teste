@@ -117,6 +117,8 @@
   form button#enviar { background: linear-gradient(135deg, var(--destaque), var(--destaque-2)); color: #fff; }
   form button.parar { background: var(--erro); color: #fff; }
   form button.mic { background: var(--fundo-2); color: var(--texto); padding: 0 12px; font-size: 17px; }
+  form button.mic.escuta { box-shadow: inset 0 0 0 2px var(--ok, #16a34a); }
+  form button.mic.atento { background: color-mix(in srgb, var(--ok, #16a34a) 25%, var(--fundo-2)); }
   form button.mic.ouvindo { background: var(--erro); color: #fff; animation: pulsa 1.2s infinite; }
   @keyframes pulsa { 50% { box-shadow: 0 0 0 6px color-mix(in srgb, var(--erro) 25%, transparent); } }
   .rodape { text-align: center; color: var(--suave); font-size: 11.5px; margin-top: 6px; }
@@ -229,6 +231,8 @@
   <div class="linha"><h2>Voz</h2><button id="fechar-voz" type="button" style="margin-left:auto">Fechar</button></div>
   <p class="dica">Aperte 🎤 (ou Ctrl+Espaço) e fale. Quando você parar de falar, a mensagem vai sozinha.</p>
   <label class="opcao"><input type="checkbox" id="voz-ler"> <span>Ler as respostas da Lid em voz alta</span></label>
+  <label class="opcao"><input type="checkbox" id="voz-sempre"> <span>Microfone sempre ligado: a Lid já abre escutando</span></label>
+  <label class="opcao" style="margin-left:24px"><input type="checkbox" id="voz-chamar"> <span>Só responder quando eu chamar "Lid" (ex.: "Lid, que horas são?"). Logo depois de ela responder, dá para continuar sem dizer "Lid".</span></label>
   <label class="opcao"><input type="checkbox" id="voz-conversa"> <span>Modo conversa: depois que a Lid responde, o microfone abre de novo sozinho</span></label>
   <h3>Qual voz</h3>
   <div class="linha">
@@ -247,7 +251,8 @@
   <p class="dica" id="voz-aviso"></p>
   <p class="dica">Privacidade: a voz da Lid é do próprio Windows/navegador e não custa nada. Para entender a sua fala,
     o navegador (Edge ou Chrome) manda o áudio para a Microsoft ou o Google transformarem em texto.
-    O microfone só fica ligado enquanto o botão 🎤 está vermelho.</p>
+    Com "Microfone sempre ligado", o som do ambiente vai para esse serviço o tempo todo enquanto a página está aberta
+    (o botão 🎤 fica com borda verde). Sem ele, o microfone só liga enquanto o botão 🎤 está vermelho.</p>
 </dialog>
 <form id="form">
   <div class="caixa">
@@ -534,7 +539,8 @@
   caixaLer.checked = lerAjuste("ler", false);
   caixaConversa.checked = lerAjuste("conversa", false);
   velocidade.value = lerAjuste("velocidade", 1.05);
-  const marcarBotaoVoz = () => document.getElementById("abrir-voz").classList.toggle("ligada", caixaLer.checked || caixaConversa.checked);
+  const marcarBotaoVoz = () => document.getElementById("abrir-voz").classList.toggle("ligada",
+    caixaLer.checked || caixaConversa.checked || document.getElementById("voz-sempre").checked);
   marcarBotaoVoz();
   caixaLer.addEventListener("change", () => { guardarAjuste("ler", caixaLer.checked); marcarBotaoVoz(); if (!caixaLer.checked) pararDeFalar(); });
   caixaConversa.addEventListener("change", () => { guardarAjuste("conversa", caixaConversa.checked); marcarBotaoVoz(); });
@@ -584,6 +590,7 @@
   nomeVs.addEventListener("change", () => guardarAjuste("vs-nome", nomeVs.value.trim()));
   let vsNoAr = false;
   let audioAtual = null;
+  let falando = false;
   let rodadaDeFala = 0;
   async function conferirVoiceStudio() {
     try {
@@ -626,7 +633,10 @@
   }
 
   // fala em pedaços (frases): vozes online cortam textos longos
-  function falar(texto, depois) {
+  function falar(texto, depoisDeFalar) {
+    pausarEscuta();                                  // a Lid não pode ouvir a própria voz
+    falando = true;
+    const depois = () => { falando = false; retomarEscuta(); depoisDeFalar?.(); };
     const rodada = ++rodadaDeFala;
     if (audioAtual) { audioAtual.pause(); audioAtual = null; }
     if (!texto) { depois?.(); return; }
@@ -654,11 +664,14 @@
     rodadaDeFala++;
     if (audioAtual) { audioAtual.pause(); audioAtual = null; }
     if (sintese) sintese.cancel();
+    falando = false;
+    setTimeout(retomarEscuta, 300);
   }
   function avisarPorVoz(texto) { if (caixaLer.checked) falar(texto); }
 
   function depoisDaResposta(texto) {
     const continuar = () => {
+      if (escutaLigada()) { ficarAtenta(10000); return; }   // dá para responder sem dizer "Lid"
       if (!caixaConversa.checked) return;
       if (enviar.disabled) ouvirAoTerminar = true;   // a página ainda está fechando a resposta
       else comecarAOuvir();
@@ -674,6 +687,7 @@
     }
     if (ouvindo || enviar.disabled) return;
     pararDeFalar();
+    pausarEscuta();
     const r = new Reconhecimento();
     r.lang = "pt-BR";
     r.interimResults = true;
@@ -716,6 +730,7 @@
         entrada.value = "";
         mandar(texto);
       }
+      retomarEscuta();
     };
     ouvindo = r;
     botaoMic.classList.add("ouvindo");
@@ -723,6 +738,106 @@
     try { r.start(); } catch (e) { ouvindo = null; botaoMic.classList.remove("ouvindo"); botaoMic.textContent = "🎤"; }
   }
   function pararDeOuvir() { if (ouvindo) { pararamDeOuvir = true; ouvindo.abort(); } }
+
+  // ---------- microfone sempre ligado ----------
+  // Um reconhecimento contínuo, separado do botão 🎤. Pausa enquanto a Lid fala (para não ouvir a si mesma)
+  // e enquanto o botão 🎤 é usado. Com "chamar Lid", só manda o que começa com "Lid" (ou logo depois
+  // de ela responder). Enquanto ela trabalha, só escuta "Lid, para".
+  const caixaSempre = document.getElementById("voz-sempre");
+  const caixaChamar = document.getElementById("voz-chamar");
+  caixaSempre.checked = lerAjuste("sempre", true);
+  caixaChamar.checked = lerAjuste("chamar", true);
+  let escuta = null, escutaPausada = false, escutaLiberada = false, atentaAte = 0, timerAtenta = null;
+  let reinicios = [], escutaQuebrada = false;
+  const CHAMADA = /^\s*(?:(?:ei|oi|olá|ola|ô|o)[,\s]+)?(?:lid|lide|lidi|lidy|lyd|lead|led|lidia|lídia)\b[\s,.!?:;-]*/i;
+  const PARAR_VOZ = /^(?:para|parar|pare|chega|cancela|cancelar|silêncio|silencio)\b/i;
+
+  function escutaLigada() { return !!Reconhecimento && caixaSempre.checked && escutaLiberada && !escutaQuebrada; }
+  function marcarMic() {
+    botaoMic.classList.toggle("escuta", !!escuta);
+    botaoMic.classList.toggle("atento", !!escuta && Date.now() < atentaAte);
+    if (!ouvindo) botaoMic.title = escuta
+      ? (Date.now() < atentaAte ? "Pode falar: estou ouvindo 👂" : (caixaChamar.checked ? 'Microfone ligado: diga "Lid, …"' : "Microfone ligado: é só falar"))
+      : "Falar com a Lid (Ctrl+Espaço)";
+  }
+  function ficarAtenta(ms) {
+    atentaAte = Date.now() + ms;
+    clearTimeout(timerAtenta);
+    timerAtenta = setTimeout(marcarMic, ms + 50);
+    marcarMic();
+  }
+  function iniciarEscuta() {
+    escutaLiberada = true;
+    retomarEscuta();
+  }
+  function pausarEscuta() {
+    escutaPausada = true;
+    if (escuta) { const r = escuta; escuta = null; try { r.abort(); } catch (e) {} }
+    marcarMic();
+  }
+  function retomarEscuta() {
+    escutaPausada = false;
+    if (escuta || ouvindo || falando || !escutaLigada()) return;
+    const r = new Reconhecimento();
+    r.lang = "pt-BR";
+    r.continuous = true;
+    r.interimResults = false;
+    const comeco = Date.now();
+    r.onresult = (ev) => {
+      for (let i = ev.resultIndex; i < ev.results.length; i++) {
+        if (ev.results[i].isFinal) ouviu(ev.results[i][0].transcript.trim());
+      }
+    };
+    r.onerror = (ev) => {
+      if (["not-allowed", "service-not-allowed", "audio-capture", "language-not-supported"].includes(ev.error)) {
+        escutaQuebrada = true;           // não fica tentando em loop: avisa uma vez
+        mostrarErro("O microfone sempre ligado não conseguiu começar (" + ev.error + "). Clique no cadeado ao lado do endereço → Microfone → Permitir, ou use o botão 🎤. Se continuar, " + USE_O_EDGE.toLowerCase());
+      }
+    };
+    r.onend = () => {
+      if (escuta === r) escuta = null;
+      marcarMic();
+      if (escutaPausada || !escutaLigada()) return;
+      // o navegador encerra a escuta de tempos em tempos: liga de novo. Se cair muito rápido várias vezes, desiste.
+      const agora = Date.now();
+      reinicios = reinicios.filter((t) => agora - t < 20000);
+      if (agora - comeco < 1500) reinicios.push(agora);
+      if (reinicios.length >= 6) {
+        escutaQuebrada = true;
+        mostrarErro("O microfone sempre ligado ficou caindo, então eu desliguei por enquanto. O botão 🎤 continua funcionando. " + USE_O_EDGE);
+        return;
+      }
+      setTimeout(retomarEscuta, reinicios.length ? 1000 * reinicios.length : 250);
+    };
+    escuta = r;
+    try { r.start(); } catch (e) { escuta = null; }
+    marcarMic();
+  }
+  function ouviu(frase) {
+    if (!frase) return;
+    const chamou = CHAMADA.test(frase);
+    const resto = frase.replace(CHAMADA, "").trim();
+    const atenta = Date.now() < atentaAte;
+    if (enviar.disabled) {                     // trabalhando: só aceita "Lid, para"
+      if ((chamou || atenta) && PARAR_VOZ.test(chamou ? resto : frase)) parar();
+      return;
+    }
+    let texto;
+    if (!caixaChamar.checked) texto = chamou ? resto : frase;
+    else if (chamou) texto = resto;
+    else if (atenta) texto = frase;
+    else return;                               // conversa do ambiente: ignora
+    if (!texto) { ficarAtenta(8000); return; } // só "Lid": fica esperando o pedido
+    atentaAte = 0;
+    mandar(texto);
+  }
+  caixaSempre.addEventListener("change", () => {
+    guardarAjuste("sempre", caixaSempre.checked);
+    escutaQuebrada = false; reinicios = [];
+    if (caixaSempre.checked) retomarEscuta(); else pausarEscuta();
+    marcarBotaoVoz();
+  });
+  caixaChamar.addEventListener("change", () => { guardarAjuste("chamar", caixaChamar.checked); marcarMic(); });
   function alternarMicrofone() { if (ouvindo) ouvindo.stop(); else comecarAOuvir(); }
   botaoMic.addEventListener("click", alternarMicrofone);
   if (!Reconhecimento) botaoMic.title = "Para falar, abra a Lid no Microsoft Edge ou no Google Chrome";
@@ -1032,6 +1147,7 @@
       telaSenha.hidden = true;
       lerSimulacao();
       lerPerguntar();
+      setTimeout(iniciarEscuta, 800);
       entrada.focus();
     } catch (e) {
       avisoSenha.textContent = SEM_SERVIDOR;
@@ -1042,7 +1158,7 @@
     if (token) {
       try {
         const r = await fetch("/api/simulacao", { headers: cabecalho() });
-        if (r.ok) { mostrarSimulacao((await r.json()).ligada); lerPerguntar(); return; }
+        if (r.ok) { mostrarSimulacao((await r.json()).ligada); lerPerguntar(); setTimeout(iniciarEscuta, 800); return; }
       } catch (e) { mostrarErro(SEM_SERVIDOR); return; }
     }
     pedirSenha();

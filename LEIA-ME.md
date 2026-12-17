@@ -45,6 +45,13 @@ Na página:
 - Enter envia, Shift+Enter pula linha.
 
 ## Falar com a Lid 🎤
+- **Microfone sempre ligado (padrão):** a Lid já abre escutando (o botão 🎤 fica com borda verde).
+  Comece com **"Lid, …"**, por exemplo *"Lid, que horas são?"*. O que for dito sem "Lid" (TV, conversa na sala) ela ignora.
+  Logo depois de ela responder, por uns 10 segundos, dá para continuar sem dizer "Lid" (o 🎤 fica verdinho).
+  Só "Lid" e uma pausa também funciona: ela fica esperando o pedido.
+  Enquanto ela trabalha, **"Lid, para"** faz ela parar. Enquanto ela fala, o microfone pausa sozinho.
+  Para mudar: botão **🔊 Voz** → "Microfone sempre ligado" e "Só responder quando eu chamar Lid".
+  Na primeira vez, o Edge pergunta sobre o microfone: clique em **Permitir**.
 - Aperte **🎤** (ao lado do Enviar) ou **Ctrl+Espaço** e fale. Quando você parar de falar,
   a mensagem vai sozinha. O botão fica **vermelho** enquanto o microfone está ligado.
 - No botão **🔊 Voz** (no topo) você liga:

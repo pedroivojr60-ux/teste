@@ -127,3 +127,12 @@
 **Testado e funcionou (no computador da nuvem):** 181 testes automáticos (13 novos): padrão "importante", tarefas sem pergunta, apagar perguntando sempre, bloqueios valendo, internet voltando a perguntar e zerando a cada resposta, modo "sempre", API do botão, reabrir a página, porta ocupada por outro programa, ícone, atalho chamando o PowerShell. No navegador de teste: o botão 🛡️ alternando e salvando.
 
 **Ainda não testado:** o atalho e a tecla Ctrl+Alt+L de verdade no Windows. Isso é o portão.
+
+## Microfone sempre ligado (dez/2026, aguardando o portão)
+**Pedido do Pedro:** "faça com que o microfone fique sempre aberto ao abrir ela".
+
+**Pronto (lid/web/index.html):** escuta contínua separada do botão 🎤, ligada ao entrar na página (padrão ligado). Palavra de chamada "Lid" (padrão ligado, aceita variações como "lide", "lead"), janela de 10 s sem chamada depois de cada resposta e 8 s depois de só "Lid". Pausa enquanto a Lid fala e enquanto o botão 🎤 é usado; religa quando o navegador encerra a escuta, e desiste com aviso se cair rápido 6 vezes ou faltar permissão. Durante o trabalho, só aceita "Lid, para". Aviso de privacidade atualizado (o áudio vai para o serviço de fala do navegador enquanto a página está aberta).
+
+**Testado e funcionou (navegador de teste, microfone e voz simulados):** abre escutando, ignora frase sem "Lid", manda "Lid, cria uma nota" sem a palavra "Lid", fala com o microfone pausado, volta a escutar e aceita o seguimento sem "Lid", ignora depois de 10 s, "Lid" sozinho fica atenta. 181 testes automáticos continuam passando.
+
+**Ainda não testado:** microfone de verdade no Edge (permissão sem clique, escuta contínua por muito tempo, se "Lid" é bem reconhecido). Isso é o portão.
