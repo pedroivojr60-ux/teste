@@ -46,6 +46,8 @@ var did_hit := false
 var hit_list: Array = []
 var sweep_prev := 0.0
 var queued_attack := -1
+var rebound := false        # o último golpe bateu numa defesa (a arma quica)
+var was_parried := false    # o atordoamento atual veio de uma aparada
 
 var blocking := false
 var block_time := 0.0
@@ -112,6 +114,8 @@ func try_attack(a: int) -> bool:
 		return false
 	_spend(cost)
 	attack = a as Atk
+	rebound = false
+	was_parried = false
 	if attack == Atk.SLASH:
 		slash_dir = -slash_dir
 	blocking = false
@@ -190,6 +194,7 @@ func _enter(st: State, duration := -1.0) -> void:
 
 
 func _enter_stagger(duration: float) -> void:
+	was_parried = false
 	blocking = false
 	queued_attack = -1
 	_enter(State.STAGGER, duration)
@@ -283,8 +288,12 @@ func _check_hits() -> void:
 		var result := o.receive_hit(self, _damage(), attack)
 		if result == "parry":
 			_enter_stagger(0.75)
+			was_parried = true
+			velocity += global_transform.basis.z * 3.0   # cambaleia para trás
 			return
 		if result == "block":
+			rebound = true
+			velocity += global_transform.basis.z * 1.0
 			_enter(State.RECOVERY, float(weapon["recovery"]) * 0.8)
 			return
 		if result == "hit":
@@ -431,8 +440,13 @@ func weapon_pose() -> Transform3D:
 		State.RELEASE:
 			return _release_pose(p)
 		State.RECOVERY:
+			if rebound:
+				# a arma quica para trás e para cima e volta à guarda
+				return _pose(Vector3(0.42, 1.5, -0.15), 35.0, -15.0, -35.0).interpolate_with(idle, sm)
 			return _release_pose(1.0).interpolate_with(idle, sm)
 		State.STAGGER:
+			if was_parried:
+				return _pose(Vector3(0.6, 1.2, 0.0), 20.0, -60.0, -60.0).interpolate_with(idle, sm * sm)
 			return _pose(Vector3(0.35, 1.0, -0.1), -10.0, -40.0, -40.0)
 	return idle
 

@@ -55,6 +55,7 @@ var ap: AnimationPlayer
 var hand: BoneAttachment3D
 var weapon_node: Node3D
 var two_handed := false
+var weight_sfx := ""   # "H" = arma pesada, "L" = leve (variações dos golpes)
 var variant := 0   # variação de pele/cabelo/roupa (0 = a roupa padrão do tipo)
 var weapon_tip := 1.2
 var meshes: Array[MeshInstance3D] = []
@@ -229,6 +230,8 @@ func set_weapon(w: Dictionary) -> void:
 	else:
 		hand.add_child(weapon_node)
 	two_handed = bool(w.get("two_handed", false))
+	var wu := float(w.get("windup", 0.4))
+	weight_sfx = "H" if two_handed and wu >= 0.55 else ("L" if not two_handed and wu <= 0.3 else "")
 	_last_state = -1
 
 
@@ -254,7 +257,10 @@ func _idle_anim() -> String:
 
 ## Nome da animação própria (M_...) com o sufixo de 1 ou 2 mãos.
 func _m(base: String) -> String:
-	return "M_%s_%s" % [base, "2H" if two_handed else "1H"]
+	var n := "M_%s_%s" % [base, "2H" if two_handed else "1H"]
+	if weight_sfx != "" and ap and ap.has_animation(n + weight_sfx):
+		return n + weight_sfx
+	return n
 
 
 func _attack_anim(atk: int, slash_dir: float) -> String:
@@ -346,6 +352,114 @@ func set_cheering(on: bool) -> void:
 
 
 func animate(f: Fighter, delta: float) -> void:
+	if not G6_KINDS.has(kind):
+		_animate(f, delta)
+		return
+	# a animação é avançada aqui, para as pernas poderem ser sobrepostas
+	if ap.callback_mode_process != AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_MANUAL:
+		ap.callback_mode_process = AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_MANUAL
+	_animate(f, delta)
+	ap.advance(delta)
+	_overlay_legs(f, delta)
+
+
+# ---------------------------------------------------------------- Pernas em camada
+# Golpes, defesa e reações são animações do corpo todo com os pés parados.
+# Se o lutador está se movendo, as pernas (e o quadril) passam a seguir a
+# animação de andar/correr, e o tronco continua no golpe: nada de deslizar.
+
+var _leg_bones: Array[int] = []
+var _pelvis := -1
+var _loco_w := 0.0
+var _loco_time := 0.0
+var _loco_tracks := {}   # nome da animação -> {osso: trilha}
+
+
+func _overlay_legs(f: Fighter, delta: float) -> void:
+	if _pelvis < 0:
+		_pelvis = skeleton.find_bone("pelvis")
+		for side in ["L", "R"]:
+			_collect_bones(skeleton.find_bone("leg_upper_" + side))
+	var pick := _loco_pick(f)
+	var target := 0.0 if pick.is_empty() or f.is_dead() else 1.0
+	_loco_w = move_toward(_loco_w, target, delta * 6.0)
+	if pick.is_empty():
+		return
+	var a_name: String = pick[0]
+	_loco_time += delta * float(pick[1])
+	if _loco_w <= 0.001 or not ap.has_animation(a_name):
+		return
+	var a := ap.get_animation(a_name)
+	var t := fmod(_loco_time, a.length)
+	var tracks := _tracks_for(a_name, a)
+	var w := _loco_w * _loco_w * (3.0 - 2.0 * _loco_w)
+	for b in _leg_bones + [_pelvis]:
+		var tr: int = tracks.get(b, -1)
+		if tr >= 0:
+			var q: Quaternion = a.rotation_track_interpolate(tr, t)
+			skeleton.set_bone_pose_rotation(b, skeleton.get_bone_pose_rotation(b).slerp(q, w))
+	var tp: int = tracks.get(-_pelvis - 10, -1)
+	if tp >= 0:
+		var pp: Vector3 = a.position_track_interpolate(tp, t)
+		skeleton.set_bone_pose_position(_pelvis, skeleton.get_bone_pose_position(_pelvis).lerp(pp, w))
+
+
+func _collect_bones(b: int) -> void:
+	if b < 0:
+		return
+	_leg_bones.append(b)
+	for c in skeleton.get_bone_children(b):
+		_collect_bones(c)
+
+
+func _tracks_for(a_name: String, a: Animation) -> Dictionary:
+	if _loco_tracks.has(a_name):
+		return _loco_tracks[a_name]
+	var d := {}
+	for i in a.get_track_count():
+		var path := String(a.track_get_path(i))
+		var bone := skeleton.find_bone(path.get_slice(":", 1))
+		if bone < 0:
+			continue
+		if a.track_get_type(i) == Animation.TYPE_ROTATION_3D:
+			d[bone] = i
+		elif a.track_get_type(i) == Animation.TYPE_POSITION_3D and bone == _pelvis:
+			d[-_pelvis - 10] = i
+	_loco_tracks[a_name] = d
+	return d
+
+
+## Qual animação de passos combina com a velocidade (vazio = parado).
+func _loco_pick(f: Fighter) -> Array:
+	var v := f.global_transform.basis.inverse() * f.velocity
+	v.y = 0.0
+	var spd := v.length()
+	if spd < 0.35 or (not f.is_on_floor() and absf(f.velocity.y) > 1.0):
+		return []
+	var fwd := -v.z
+	var side := v.x
+	var n := ""
+	var rate := 1.0
+	if absf(side) > absf(fwd) * 1.2:
+		if spd < 4.2:
+			n = "Walking_Strafe_Right" if side > 0.0 else "Walking_Strafe_Left"
+			rate = clampf(spd / 2.4, 0.5, 1.7)
+		else:
+			n = "Running_Strafe_Right" if side > 0.0 else "Running_Strafe_Left"
+			rate = clampf(spd / 4.5, 0.5, 1.4)
+	elif fwd < 0.0:
+		n = "Walking_Backwards"
+		rate = clampf(spd / 2.2, 0.6, 1.6)
+	elif spd > 5.2:
+		n = "Running_A"
+		rate = clampf(spd / 6.0, 0.7, 1.4)
+	else:
+		n = "Walking_A"
+		rate = clampf(spd / 2.3, 0.6, 1.8)
+	return [_m(n), rate]
+
+
+func _animate(f: Fighter, delta: float) -> void:
 	_hit_flash = maxf(0.0, _hit_flash - delta * 5.0)
 	_hit_overlay.albedo_color.a = _hit_flash * 0.22
 
@@ -373,6 +487,9 @@ func animate(f: Fighter, delta: float) -> void:
 
 	var st := int(f.state)
 	match f.state:
+		Fighter.State.RECOVERY when f.rebound and ap.has_animation(_m("Rebound")):
+			if st != _last_state or _anim != _m("Rebound"):
+				_play(_m("Rebound"), 0.06, ap.get_animation(_m("Rebound")).length / maxf(f.state_duration, 0.1), true)
 		Fighter.State.WINDUP, Fighter.State.RELEASE, Fighter.State.RECOVERY:
 			var anim := _attack_anim(f.attack, f.slash_dir)
 			var tm := get_timing(anim)
@@ -394,6 +511,8 @@ func animate(f: Fighter, delta: float) -> void:
 		Fighter.State.STAGGER:
 			if st != _last_state:
 				var a := _m("Hit") if G6_KINDS.has(kind) else ("Hit_A" if randf() < 0.5 else "Hit_B")
+				if f.was_parried and ap.has_animation(_m("Parried")):
+					a = _m("Parried")
 				_play(a, 0.05, ap.get_animation(a).length / maxf(f.state_duration, 0.1), true)
 		Fighter.State.IDLE:
 			if f.blocking:
@@ -408,6 +527,15 @@ func animate(f: Fighter, delta: float) -> void:
 
 
 func _locomotion(f: Fighter) -> void:
+	if G6_KINDS.has(kind):
+		var pick := _loco_pick(f)
+		if not pick.is_empty() and ap.has_animation(pick[0]):
+			var a_name: String = pick[0]
+			if _anim != a_name:
+				_play(a_name, 0.2, float(pick[1]))
+				ap.seek(fmod(_loco_time, ap.get_animation(a_name).length), false)
+			ap.speed_scale = float(pick[1])
+			return
 	var v := f.global_transform.basis.inverse() * f.velocity
 	v.y = 0.0
 	var spd := v.length()

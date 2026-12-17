@@ -78,6 +78,18 @@ const REACTIONS := {
 		{"t": 0.4, "dg": Vector3(-0.08, 0.04, -0.16), "tip": 0.3, "yaw": 0.3, "pitch": -0.32, "head_keep": 0.4},
 		{"t": 1.0, "dg": Vector3.ZERO},
 	],
+	# o golpe bateu na defesa do outro: a arma quica para trás e volta
+	"Rebound": [
+		{"t": 0.0, "dg": Vector3(-0.12, 0.28, -0.22), "tip": 0.95, "yaw": -0.28, "pitch": -0.22, "head_keep": 0.6},
+		{"t": 0.3, "dg": Vector3(-0.1, 0.22, -0.18), "tip": 0.75, "yaw": -0.22, "pitch": -0.18, "head_keep": 0.7},
+		{"t": 1.0, "dg": Vector3.ZERO},
+	],
+	# foi aparado: a arma é jogada longe e o corpo perde o equilíbrio
+	"Parried": [
+		{"t": 0.0, "dg": Vector3(-0.48, 0.12, -0.2), "tip": 0.95, "yaw": -0.62, "pitch": -0.34, "head_keep": 0.3},
+		{"t": 0.45, "dg": Vector3(-0.36, 0.08, -0.16), "tip": 0.7, "yaw": -0.42, "pitch": -0.24, "head_keep": 0.5},
+		{"t": 1.0, "dg": Vector3.ZERO},
+	],
 	# defendeu: a arma recua com o impacto e volta
 	"BlockHit": [
 		{"t": 0.0, "block": true, "dg": Vector3.ZERO},
@@ -159,6 +171,13 @@ func _run() -> void:
 			a.add_marker("release_start", 0.4)
 			a.add_marker("release_end", 0.62)
 			lib.add_animation("M_" + name + sfx, a)
+			# variações de peso: armas pesadas (2H) e leves (1H)
+			var wsfx := "H" if two else "L"
+			var vk := _weighted(keys, guard, 1.0 if two else -1.0)
+			var av := _bake(stance, 1.0, false, _sample_at.bind(vk), two)
+			av.add_marker("release_start", 0.4)
+			av.add_marker("release_end", 0.62)
+			lib.add_animation("M_" + name + sfx + wsfx, av)
 		# reações
 		for name in REACTIONS:
 			var rk := []
@@ -212,6 +231,26 @@ func _sample_at(t: float, keys: Array) -> Dictionary:
 
 ## Chaves de golpe: troca "guard" pela pose de guarda e, nas armas de duas
 ## mãos, aproxima o cabo do centro do corpo.
+## Exagera (k > 0, arma pesada) ou encurta (k < 0, arma leve) um golpe:
+## preparação mais para trás, tronco girando mais e continuação mais longa.
+func _weighted(keys: Array, guard: Dictionary, k: float) -> Array:
+	var out := []
+	var g0: Vector3 = guard["g"]
+	for key in keys:
+		var r: Dictionary = key.duplicate()
+		var t: float = r["t"]
+		if t > 0.0 and t < 1.0:
+			var amt := 0.3 * k if t <= 0.4 else (0.22 * k if t >= 0.62 else 0.08 * k)
+			var off := ((r["g"] as Vector3) - g0) * amt
+			if t >= 0.62:
+				off.y = maxf(off.y, 0.0)   # a continuação não enterra a arma no chão
+			r["g"] = (r["g"] as Vector3) + off
+			r["yaw"] = float(r.get("yaw", 0.0)) * (1.0 + 0.45 * k)
+			r["pitch"] = float(r.get("pitch", 0.0)) * (1.0 + (0.4 if t < 0.62 else 0.1) * k)
+		out.append(r)
+	return out
+
+
 func _resolve(keys: Array, guard: Dictionary, two: bool) -> Array:
 	var out := []
 	for k in keys:
