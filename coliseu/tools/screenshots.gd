@@ -73,6 +73,18 @@ func _ready() -> void:
 	cam.look_at(Vector3(0, 3, 6))
 	await _wait(0.2)
 	await _shot("07_coliseu_visao_geral")
+	# morte: golpe fatal de lado, arma voando da mão
+	if is_instance_valid(near_bot) and not near_bot.is_dead():
+		aim_target = null
+		cam.global_position = near_bot.global_position + Vector3(3.2, 1.6, 2.6)
+		cam.look_at(near_bot.global_position + Vector3(0, 0.8, 0))
+		p.slash_dir = 1
+		near_bot.blocking = false
+		near_bot.receive_hit(p, 100000.0, Fighter.Atk.SLASH)
+		await _wait(0.75)
+		await _shot("08_morte_arma_voando")
+		await _wait(1.6)
+		await _shot("09_morte_no_chao")
 	get_tree().quit()
 
 

@@ -12,6 +12,7 @@ func _ready() -> void:
 	var weapon := 0
 	var fname := "movetest"
 	var view := "side"
+	var spin := 0.0
 	for arg in OS.get_cmdline_user_args():
 		if arg.begins_with("--out="):
 			out_dir = arg.substr(6)
@@ -24,6 +25,8 @@ func _ready() -> void:
 			weapon = int(arg.substr(9))
 		elif arg.begins_with("--name="):
 			fname = arg.substr(7)
+		elif arg.begins_with("--spin="):
+			spin = float(arg.substr(7))
 		elif arg.begins_with("--view="):
 			view = arg.substr(7)
 	var env := WorldEnvironment.new()
@@ -57,11 +60,14 @@ func _ready() -> void:
 		var t := 0.0
 		# meio segundo andando, depois o golpe
 		while t < 0.5:
+			b.rotation.y += spin * DT
 			b.model.animate(b, DT)
 			t += DT
-		b.try_attack(atk)
+		if atk >= 0:
+			b.try_attack(atk)
 		t = 0.0
 		while t < TIMES[i]:
+			b.rotation.y += spin * DT
 			b._update_combat(DT)
 			b.model.animate(b, DT)
 			t += DT

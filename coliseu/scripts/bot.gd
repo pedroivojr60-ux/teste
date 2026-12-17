@@ -264,6 +264,9 @@ func _on_block_event(_parried: bool) -> void:
 
 func _on_hurt(_amount: float) -> void:
 	model.hit_flash()
+	# todo golpe recebido aparece no corpo (o atordoamento tem a sua própria)
+	if state == State.IDLE and not is_dead():
+		model.flash("Hit_" + last_hit_kind, 0.45)
 
 
 func _on_died() -> void:

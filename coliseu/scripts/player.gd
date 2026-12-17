@@ -23,6 +23,10 @@ var pitch := 0.0
 var shake := 0.0
 var bob_time := 0.0
 var input_enabled := true
+var look_sway := Vector2.ZERO    # a arma atrasa um pouco atrás do mouse
+var cam_kick := Vector3.ZERO     # tranco da câmera ao levar golpe (pitch, yaw, roll)
+var jolt := Vector3.ZERO         # tranco da arma ao acertar/bater na defesa
+var _was_rebound := false
 
 
 func _ready() -> void:
@@ -42,6 +46,7 @@ func _ready() -> void:
 	head.add_child(camera)
 	camera.current = true
 	camera.cull_mask &= ~2   # não vê o próprio corpo (camada 2)
+	landed_hit.connect(func(_a, _t, _d): jolt += Vector3(-0.01, 0.02, 0.06))   # o golpe "pesa" ao acertar
 
 	# corpo do jogador: só aparece em outras câmeras e na sombra
 	model = KayCharacter.new()
@@ -113,6 +118,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		rotate_y(-motion.relative.x * Game.mouse_sensitivity * turn_scale)
 		pitch = clampf(pitch - motion.relative.y * Game.mouse_sensitivity, -1.45, 1.45)
 		head.rotation.x = pitch
+		look_sway += motion.relative * 0.0009
 		return
 	if event.is_echo():
 		return
@@ -180,7 +186,47 @@ func _update_visuals(delta: float) -> void:
 	if is_on_floor():
 		bob_time += delta * flat * 1.8
 	var bob := Vector3(cos(bob_time) * 0.012, absf(sin(bob_time)) * 0.018, 0) * clampf(flat / 4.0, 0.0, 1.5)
-	viewmodel.position = Vector3(0.05, -1.6 * 0.6 - 0.08, -0.35) + bob
+	# balanço da arma: atrasa atrás do mouse e abaixa ao correr
+	look_sway = look_sway.lerp(Vector2.ZERO, minf(1.0, 10.0 * delta)).limit_length(0.12)
+	var running := flat > 5.5 and state == State.IDLE and not blocking
+	var run_tilt := 1.0 if running else 0.0
+	jolt = jolt.lerp(Vector3.ZERO, minf(1.0, 9.0 * delta))
+	if rebound and not _was_rebound:
+		jolt += Vector3(0.02, 0.05, 0.09)    # a arma quica de volta
+	_was_rebound = rebound
+	viewmodel.position = viewmodel.position.lerp(Vector3(0.05, -1.6 * 0.6 - 0.08 - run_tilt * 0.05, -0.35) + bob, minf(1.0, 20.0 * delta)) + jolt
+	viewmodel.rotation = viewmodel.rotation.lerp(Vector3(look_sway.y + run_tilt * 0.12, look_sway.x - run_tilt * 0.25, -look_sway.x * 0.5 - run_tilt * 0.18), minf(1.0, 8.0 * delta))
+
+	# a câmera acompanha o golpe (inclina no corte, mergulha no golpe por cima)
+	var roll := 0.0
+	var dip := 0.0
+	var lunge := 0.0
+	var p := progress()
+	if attack != Atk.KICK:
+		match state:
+			State.WINDUP:
+				var sm := smoothstep(0.0, 1.0, p)
+				if attack == Atk.SLASH:
+					roll = -0.025 * slash_dir * sm
+				elif attack == Atk.OVERHEAD:
+					dip = 0.035 * sm
+			State.RELEASE:
+				var arc := sin(PI * p)
+				if attack == Atk.SLASH:
+					roll = 0.05 * slash_dir * arc
+				elif attack == Atk.OVERHEAD:
+					dip = lerpf(0.035, -0.06, p)
+				else:
+					lunge = 0.12 * arc
+			State.RECOVERY:
+				if attack == Atk.OVERHEAD:
+					dip = -0.06 * (1.0 - smoothstep(0.0, 1.0, p))
+	cam_kick = cam_kick.lerp(Vector3.ZERO, minf(1.0, 7.0 * delta))
+	var k := minf(1.0, 14.0 * delta)
+	camera.rotation.x = lerpf(camera.rotation.x, dip + cam_kick.x, k)
+	camera.rotation.y = lerpf(camera.rotation.y, cam_kick.y, k)
+	camera.rotation.z = lerpf(camera.rotation.z, roll + cam_kick.z, k)
+	camera.position.z = lerpf(camera.position.z, -lunge, k)
 
 	# tremida de câmera
 	shake = maxf(0.0, shake - delta * 3.0)
@@ -216,6 +262,16 @@ func _on_block_event(_parried: bool) -> void:
 
 func _on_hurt(_amount: float) -> void:
 	model.hit_flash()
+	# a cabeça é jogada para o lado de onde veio o golpe
+	match last_hit_kind:
+		"L":
+			cam_kick += Vector3(0.02, -0.05, -0.09)
+		"R":
+			cam_kick += Vector3(0.02, 0.05, 0.09)
+		"Top":
+			cam_kick += Vector3(-0.1, 0.0, randf_range(-0.03, 0.03))
+		_:
+			cam_kick += Vector3(-0.06, 0.0, 0.0)
 
 
 func add_shake(amount: float) -> void:

@@ -78,6 +78,34 @@ const REACTIONS := {
 		{"t": 0.4, "dg": Vector3(-0.08, 0.04, -0.16), "tip": 0.3, "yaw": 0.3, "pitch": -0.32, "head_keep": 0.4},
 		{"t": 1.0, "dg": Vector3.ZERO},
 	],
+	# levou golpe pela esquerda: o corpo verga para a direita
+	"Hit_L": [
+		{"t": 0.0, "dg": Vector3.ZERO},
+		{"t": 0.14, "dg": Vector3(-0.22, 0.04, -0.16), "tip": 0.3, "yaw": -0.35, "pitch": -0.1, "roll": 0.38, "head_keep": 0.2},
+		{"t": 0.45, "dg": Vector3(-0.12, 0.02, -0.08), "tip": 0.15, "yaw": -0.18, "pitch": -0.05, "roll": 0.2, "head_keep": 0.5},
+		{"t": 1.0, "dg": Vector3.ZERO},
+	],
+	# levou golpe pela direita: verga para a esquerda
+	"Hit_R": [
+		{"t": 0.0, "dg": Vector3.ZERO},
+		{"t": 0.14, "dg": Vector3(0.18, 0.04, -0.16), "tip": 0.3, "yaw": 0.35, "pitch": -0.1, "roll": -0.38, "head_keep": 0.2},
+		{"t": 0.45, "dg": Vector3(0.1, 0.02, -0.08), "tip": 0.15, "yaw": 0.18, "pitch": -0.05, "roll": -0.2, "head_keep": 0.5},
+		{"t": 1.0, "dg": Vector3.ZERO},
+	],
+	# golpe por cima: cabeça e ombros afundam
+	"Hit_Top": [
+		{"t": 0.0, "dg": Vector3.ZERO},
+		{"t": 0.14, "dg": Vector3(0.0, -0.22, -0.05), "tip": -0.2, "yaw": 0.05, "pitch": 0.42, "head_keep": 0.0},
+		{"t": 0.45, "dg": Vector3(0.0, -0.12, -0.03), "tip": -0.1, "pitch": 0.22, "head_keep": 0.4},
+		{"t": 1.0, "dg": Vector3.ZERO},
+	],
+	# estocada ou chute na barriga: dobra para a frente
+	"Hit_Stab": [
+		{"t": 0.0, "dg": Vector3.ZERO},
+		{"t": 0.16, "dg": Vector3(0.05, -0.2, -0.12), "tip": -0.35, "pitch": 0.55, "head_keep": 0.3},
+		{"t": 0.5, "dg": Vector3(0.03, -0.12, -0.06), "tip": -0.2, "pitch": 0.3, "head_keep": 0.5},
+		{"t": 1.0, "dg": Vector3.ZERO},
+	],
 	# o golpe bateu na defesa do outro: a arma quica para trás e volta
 	"Rebound": [
 		{"t": 0.0, "dg": Vector3(-0.12, 0.28, -0.22), "tip": 0.95, "yaw": -0.28, "pitch": -0.22, "head_keep": 0.6},
@@ -191,8 +219,12 @@ func _run() -> void:
 				base_k["yaw"] = float(base_k.get("yaw", 0.0)) + float(k.get("yaw", 0.0))
 				base_k["pitch"] = float(base_k.get("pitch", 0.0)) + float(k.get("pitch", 0.0))
 				base_k["head_keep"] = float(k.get("head_keep", 1.0))
+				base_k["roll"] = float(base_k.get("roll", 0.0)) + float(k.get("roll", 0.0))
 				rk.append(base_k)
 			lib.add_animation("M_" + name + sfx, _bake(stance, 0.6, false, _sample_at.bind(rk), two))
+		# mortes: cai para o lado do golpe (frente, trás, esquerda, direita)
+		for dn in DEATHS:
+			lib.add_animation("M_Death_" + dn + sfx, _bake_death(stance, DEATHS[dn], two))
 		# chute frontal com a perna direita (arma continua em guarda)
 		var kick := _bake(stance, 0.8, false, _const.bind(guard), two, {"kick": true})
 		kick.add_marker("release_start", 0.3)
@@ -291,6 +323,7 @@ func _sample(keys: Array, t: float) -> Dictionary:
 	out["e"] = bas.x
 	out["yaw"] = lerpf(float(k1.get("yaw", 0.0)), float(k2.get("yaw", 0.0)), s)
 	out["pitch"] = lerpf(float(k1.get("pitch", 0.0)), float(k2.get("pitch", 0.0)), s)
+	out["roll"] = lerpf(float(k1.get("roll", 0.0)), float(k2.get("roll", 0.0)), s)
 	out["head_keep"] = lerpf(float(k1.get("head_keep", 1.0)), float(k2.get("head_keep", 1.0)), s)
 	var p1: Vector3 = k1.get("pole", Vector3(-1.0, -0.8, -0.3))
 	var p2: Vector3 = k2.get("pole", Vector3(-1.0, -0.8, -0.3))
@@ -406,8 +439,9 @@ func _apply_pose(k: Dictionary, two: bool) -> void:
 	var head := sk.find_bone("head")
 	var yaw := float(k.get("yaw", 0.0))
 	var pitch := float(k.get("pitch", 0.0))
+	var roll := float(k.get("roll", 0.0))
 	# tronco: giro e inclinação (a cabeça compensa para continuar olhando o alvo)
-	_rotate_tree(torso, Quaternion(Vector3.UP, yaw) * Quaternion(Vector3.RIGHT, pitch))
+	_rotate_tree(torso, Quaternion(Vector3.UP, yaw) * Quaternion(Vector3.RIGHT, pitch) * Quaternion(Vector3.BACK, roll))
 	var keep := float(k.get("head_keep", 1.0))
 	_rotate_tree(head, Quaternion(Vector3.RIGHT, -pitch * 0.7 * keep) * Quaternion(Vector3.UP, -yaw * 0.75 * keep))
 	# chaves relativas ao peito (que acompanha andar/girar)
@@ -585,6 +619,63 @@ func _gait(gp: Dictionary, u: float) -> Vector2:
 		_leg(side, target, pitch)
 	# o tronco gira ao contrário do quadril e inclina no sentido do movimento
 	return Vector2(float(gp["lean"]) * (1.0 if dir.z >= 0.0 else 1.0), -sway * 0.8)
+
+
+## Direções de queda (espaço do esqueleto: frente = +Z, esquerda dele = +X).
+const DEATHS := {"Fwd": Vector3(0, 0, 1), "Back": Vector3(0, 0, -1), "L": Vector3(1, 0, 0), "R": Vector3(-1, 0, 0)}
+const DEATH_LEN := 1.3
+
+func _bake_death(stance: String, dir: Vector3, two: bool) -> Animation:
+	var n := sk.get_bone_count()
+	var out := Animation.new()
+	out.length = DEATH_LEN
+	out.loop_mode = Animation.LOOP_NONE
+	var tracks := {}
+	for i in n:
+		var tr := out.add_track(Animation.TYPE_ROTATION_3D)
+		out.track_set_path(tr, NodePath("%s:%s" % [skel_path, sk.get_bone_name(i)]))
+		tracks[i] = tr
+	var pos_t := out.add_track(Animation.TYPE_POSITION_3D)
+	out.track_set_path(pos_t, NodePath("%s:%s" % [skel_path, "pelvis"]))
+	var guard: Dictionary = GUARD_2H if two else GUARD_1H
+	var pel := sk.find_bone("pelvis")
+	var ankle_y := sk.get_bone_global_rest(sk.find_bone("foot_L")).origin.y
+	var axis := Vector3.UP.cross(dir).normalized()
+	var frames := int(ceil(DEATH_LEN * FPS))
+	for f in frames + 1:
+		var time := minf(DEATH_LEN, f / FPS)
+		var u := time / DEATH_LEN
+		_load_pose(stance, 0.0)
+		chest0 = _chest()
+		_apply_pose(guard, two)
+		# 1) os joelhos cedem
+		var a := smoothstep(0.0, 0.3, u)
+		hips = sk.get_bone_global_rest(pel).origin - Vector3(0, 0.32 / BlockyBody.S * a, 0) + dir * (0.06 / BlockyBody.S) * a
+		g[pel] = sk.get_bone_global_rest(pel).basis.get_rotation_quaternion()
+		for side in ["L", "R"]:
+			_leg(side, Vector3(FOOT_X * (1.0 if side == "L" else -1.0), ankle_y, 0.02), 0.0)
+		# 2) o corpo tomba como um tronco (acelerando, feito gravidade) e quica
+		var b := clampf((u - 0.18) / 0.55, 0.0, 1.0)
+		b = b * b
+		var bounce := 0.08 * sin(clampf((u - 0.73) / 0.2, 0.0, 1.0) * PI)
+		var ang := 1.42 * b - bounce
+		# os braços e a cabeça ficam para trás na queda (corpo mole)
+		var limp := smoothstep(0.1, 0.6, u)
+		for side in ["L", "R"]:
+			var arm := sk.find_bone("arm_upper_" + side)
+			_rotate_tree(arm, Quaternion(axis, -0.9 * limp) * Quaternion(Vector3.BACK, (0.5 if side == "L" else -0.5) * limp))
+		_rotate_tree(sk.find_bone("head"), Quaternion(axis, -0.35 * limp))
+		_rotate_tree(sk.find_bone("torso"), Quaternion(axis, 0.25 * a))
+		var pivot := Vector3(0, ankle_y, 0) + dir * (0.05 / BlockyBody.S)
+		var q := Quaternion(axis, ang)
+		_rotate_tree(pel, q)
+		hips = pivot + q * (hips - pivot)
+		for i in n:
+			var p: int = parents[i]
+			var pr: Quaternion = Quaternion.IDENTITY if p < 0 else g[p]
+			out.rotation_track_insert_key(tracks[i], time, (pr.inverse() * (g[i] as Quaternion)).normalized())
+		out.position_track_insert_key(pos_t, time, hips)
+	return out
 
 
 ## Chute frontal: joelho sobe, perna estica na altura da barriga e volta.

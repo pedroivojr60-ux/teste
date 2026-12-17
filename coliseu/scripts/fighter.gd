@@ -47,7 +47,8 @@ var hit_list: Array = []
 var sweep_prev := 0.0
 var queued_attack := -1
 var rebound := false        # o último golpe bateu numa defesa (a arma quica)
-var was_parried := false    # o atordoamento atual veio de uma aparada
+var was_parried := false
+var last_hit_kind := "L"     # de onde veio o último golpe: L, R, Top, Stab    # o atordoamento atual veio de uma aparada
 
 var blocking := false
 var block_time := 0.0
@@ -313,6 +314,14 @@ func receive_hit(attacker: Fighter, dmg: float, atk: int) -> String:
 	push = push.normalized()
 	var impact := global_position + Vector3(0, 1.3, 0)
 
+	match atk:
+		Atk.OVERHEAD:
+			last_hit_kind = "Top"
+		Atk.STAB, Atk.KICK:
+			last_hit_kind = "Stab"
+		_:
+			# corte da direita para a esquerda (de quem ataca) entra pela esquerda de quem leva
+			last_hit_kind = "L" if attacker.slash_dir > 0.0 else "R"
 	if atk == Atk.KICK:
 		if blocking:
 			set_block(false)

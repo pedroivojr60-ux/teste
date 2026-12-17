@@ -235,6 +235,39 @@ func set_weapon(w: Dictionary) -> void:
 	_last_state = -1
 
 
+## A arma cai da mão ao morrer: vira um corpo físico solto no chão.
+func _drop_weapon(f: Fighter) -> void:
+	if weapon_node == null or not is_instance_valid(weapon_node):
+		return
+	var xf := weapon_node.global_transform
+	var sc := xf.basis.get_scale().x
+	var body := RigidBody3D.new()
+	body.collision_layer = 0
+	body.collision_mask = 1
+	body.mass = 3.0
+	var shape := CollisionShape3D.new()
+	var box := BoxShape3D.new()
+	var len := maxf(0.4, weapon_tip * sc)
+	box.size = Vector3(0.12, len, 0.06)
+	shape.shape = box
+	shape.position = Vector3(0, len * 0.5, 0)
+	body.add_child(shape)
+	get_tree().current_scene.add_child(body)
+	body.global_transform = Transform3D(xf.basis.orthonormalized(), xf.origin)
+	weapon_node.get_parent().remove_child(weapon_node)
+	body.add_child(weapon_node)
+	weapon_node.transform = Transform3D(Basis.from_scale(Vector3.ONE * sc), Vector3.ZERO)
+	var away := f.global_transform.basis.z * randf_range(-1.0, 1.0) + f.global_transform.basis.x * randf_range(-1.5, 1.5)
+	body.linear_velocity = away + Vector3(0, 2.5, 0)
+	body.angular_velocity = Vector3(randf_range(-6, 6), randf_range(-3, 3), randf_range(-6, 6))
+	weapon_node = null
+	# some junto com o corpo
+	var tw := body.create_tween()
+	tw.tween_interval(6.5)
+	tw.tween_property(body, "position:y", -1.0, 1.5)
+	tw.tween_callback(body.queue_free)
+
+
 ## Ponta e base da lâmina no mundo (para o rastro do golpe).
 func blade_points() -> Array:
 	if weapon_node == null:
@@ -307,6 +340,8 @@ func _play(anim: String, blend := -1.0, speed := 1.0, restart := false) -> void:
 func flash(anim: String, duration: float) -> void:
 	if anim == "Block_Hit" and G6_KINDS.has(kind):
 		anim = _m("BlockHit")
+	elif G6_KINDS.has(kind) and ap.has_animation(_m(anim)):
+		anim = _m(anim)
 	if not ap.has_animation(anim):
 		return
 	_flash_anim = anim
@@ -375,11 +410,20 @@ var _loco_time := 0.0
 var _loco_tracks := {}   # nome da animação -> {osso: trilha}
 
 
+var _last_yaw := -100.0
+var _turn_rate := 0.0
+
+
 func _overlay_legs(f: Fighter, delta: float) -> void:
 	if _pelvis < 0:
 		_pelvis = skeleton.find_bone("pelvis")
 		for side in ["L", "R"]:
 			_collect_bones(skeleton.find_bone("leg_upper_" + side))
+	var yaw := f.global_rotation.y
+	if _last_yaw > -99.0 and delta > 0.0:
+		var r := wrapf(yaw - _last_yaw, -PI, PI) / delta
+		_turn_rate = lerpf(_turn_rate, r, minf(1.0, delta * 10.0))
+	_last_yaw = yaw
 	var pick := _loco_pick(f)
 	var target := 0.0 if pick.is_empty() or f.is_dead() else 1.0
 	_loco_w = move_toward(_loco_w, target, delta * 6.0)
@@ -434,7 +478,13 @@ func _loco_pick(f: Fighter) -> Array:
 	var v := f.global_transform.basis.inverse() * f.velocity
 	v.y = 0.0
 	var spd := v.length()
-	if spd < 0.35 or (not f.is_on_floor() and absf(f.velocity.y) > 1.0):
+	if not f.is_on_floor() and absf(f.velocity.y) > 1.0:
+		return []
+	if spd < 0.35:
+		# girando parado: passinhos laterais para os pés não escorregarem
+		if absf(_turn_rate) > 1.6 and not f.is_dead():
+			var n2 := "Walking_Strafe_Left" if _turn_rate > 0.0 else "Walking_Strafe_Right"
+			return [_m(n2), clampf(absf(_turn_rate) / 3.0, 0.6, 1.5)]
 		return []
 	var fwd := -v.z
 	var side := v.x
@@ -472,9 +522,13 @@ func _animate(f: Fighter, delta: float) -> void:
 			_death_anim = "Death_A" if randf() < 0.5 else "Death_B"
 			if G6_KINDS.has(kind) and randf() < 0.5:
 				_death_anim = "g6/human_male_death"
-			elif BlockyBody.has(kind):
-				# a Death_A arqueia o corpo de blocos; cai de joelhos ou de lado
-				_death_anim = "Death_B"
+			if BlockyBody.has(kind):
+				# cai para o lado contrário ao golpe
+				var dn: String = {"L": "R", "R": "L", "Top": "Fwd", "Stab": "Back"}.get(f.last_hit_kind, "Back")
+				if randf() < 0.25:
+					dn = ["Fwd", "Back", "L", "R"][randi() % 4]
+				_death_anim = _m("Death_" + dn) if ap.has_animation(_m("Death_" + dn)) else "Death_B"
+				_drop_weapon(f)
 			_play(_death_anim, 0.1, 1.0, true)
 		if BlockyBody.has(kind):
 			_settle_on_ground(delta)
@@ -513,6 +567,8 @@ func _animate(f: Fighter, delta: float) -> void:
 				var a := _m("Hit") if G6_KINDS.has(kind) else ("Hit_A" if randf() < 0.5 else "Hit_B")
 				if f.was_parried and ap.has_animation(_m("Parried")):
 					a = _m("Parried")
+				elif ap.has_animation(_m("Hit_" + f.last_hit_kind)):
+					a = _m("Hit_" + f.last_hit_kind)
 				_play(a, 0.05, ap.get_animation(a).length / maxf(f.state_duration, 0.1), true)
 		Fighter.State.IDLE:
 			if f.blocking:
