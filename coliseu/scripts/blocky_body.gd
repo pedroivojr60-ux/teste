@@ -147,6 +147,14 @@ static func widen_shoulders(sk: Skeleton3D) -> void:
 const HAIRS := [Color8(30, 24, 20), Color8(70, 50, 30), Color8(110, 70, 40), Color8(160, 110, 60), Color8(200, 160, 90), Color8(120, 110, 100)]
 const CLOTH := ["jerkin", "pants", "cloth", "hood", "skirt", "exec_hood", "wraps", "fur", "leather", "glove", "boot"]
 
+## Elmos que podem trocar de lugar dentro do mesmo tipo ("" = sem elmo).
+const HELM_SWAPS := {
+	"great_helm": ["nasal"],
+	"nasal": ["coif", ""],
+	"coif": ["nasal", ""],
+	"hood": [""],
+}
+
 static func _vary(base: Dictionary, variant: int) -> Dictionary:
 	var o := base.duplicate(true)
 	var r := RandomNumberGenerator.new()
@@ -154,7 +162,20 @@ static func _vary(base: Dictionary, variant: int) -> Dictionary:
 	o["skin"] = r.randi_range(0, SKIN.size() - 1)
 	o["hair"] = HAIRS[r.randi_range(0, HAIRS.size() - 1)]
 	if not o.has("mask"):
-		o["beard"] = r.randf() < 0.45 or bool(base.get("beard", false)) and r.randf() < 0.7
+		var styles := ["", "", "stubble", "mustache", "goatee", "full"]
+		if base.get("beard", false):
+			styles = ["full", "full", "goatee", "stubble"]
+		o["beard"] = styles[r.randi_range(0, styles.size() - 1)]
+	o["scar"] = [0, 0, 0, -1, 1][r.randi_range(0, 4)]
+	# elmos alternativos por tipo
+	var helms: Array = HELM_SWAPS.get(o.get("helmet", [""])[0], [])
+	if not helms.is_empty() and r.randf() < 0.5:
+		var hc: Color = o["helmet"][1] if o["helmet"].size() > 1 else STEEL
+		var pick: String = helms[r.randi_range(0, helms.size() - 1)]
+		if pick == "":
+			o.erase("helmet")
+		else:
+			o["helmet"] = [pick, hc]
 	for slot in o:
 		var v = o[slot]
 		if v is Array and v.size() > 1 and v[0] in CLOTH and v[1] is Color:

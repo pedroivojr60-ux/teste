@@ -322,6 +322,25 @@ func spawn_rise(duration: float) -> void:
 			return
 
 
+## As animações de morte vêm de outro esqueleto: deitado, o corpo de blocos
+## ficaria flutuando. Abaixa o esqueleto até o ponto mais baixo encostar no chão.
+const _GROUND_BONES := ["pelvis", "torso", "head", "leg_lower_L", "leg_lower_R", "foot_L", "foot_R", "arm_lower_L", "arm_lower_R"]
+
+func _settle_on_ground(delta: float) -> void:
+	var base_y := global_position.y
+	var low := INF
+	for b in _GROUND_BONES:
+		var i := skeleton.find_bone(b)
+		if i >= 0:
+			low = minf(low, (skeleton.global_transform * skeleton.get_bone_global_pose(i)).origin.y - base_y)
+	if low == INF:
+		return
+	# meia espessura dos blocos (~0.08 m) acima do chão
+	var want := skeleton.position.y - (low - 0.08)
+	want = minf(want, BlockyBody.LIFT)
+	skeleton.position.y = lerpf(skeleton.position.y, want, minf(1.0, 12.0 * delta))
+
+
 func set_cheering(on: bool) -> void:
 	_cheering = on
 
@@ -339,7 +358,12 @@ func animate(f: Fighter, delta: float) -> void:
 			_death_anim = "Death_A" if randf() < 0.5 else "Death_B"
 			if G6_KINDS.has(kind) and randf() < 0.5:
 				_death_anim = "g6/human_male_death"
+			elif BlockyBody.has(kind):
+				# a Death_A arqueia o corpo de blocos; cai de joelhos ou de lado
+				_death_anim = "Death_B"
 			_play(_death_anim, 0.1, 1.0, true)
+		if BlockyBody.has(kind):
+			_settle_on_ground(delta)
 		return
 
 	if _flash_time > 0.0 and f.state == Fighter.State.IDLE:

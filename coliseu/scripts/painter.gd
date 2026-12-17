@@ -259,12 +259,38 @@ static func _face(face: String, skin: Color, hair: Color, o: Dictionary) -> void
 			var my := int(h * 0.74)
 			for x in range(w / 2 - 2, w / 2 + 2):
 				_px(x, my, Color8(120, 50, 44))
-			if o.get("beard", false):
-				for y in range(eye_y + 3, h):
-					for x in w:
-						var edge := y > my - 2 or x < 3 or x > w - 4
-						if edge and not (y == my and absi(x - w / 2) <= 2):
+			var beard = o.get("beard", false)
+			if beard is bool:
+				beard = "full" if beard else ""
+			match beard:
+				"full":
+					for y in range(eye_y + 3, h):
+						for x in w:
+							var edge := y > my - 2 or x < 3 or x > w - 4
+							if edge and not (y == my and absi(x - w / 2) <= 2):
+								_px(x, y, hair.darkened(_rng.randf() * 0.15))
+				"goatee":
+					for x in range(w / 2 - 3, w / 2 + 3):
+						_px(x, my - 1, hair.darkened(0.1))
+					for y in range(my + 1, h):
+						for x in range(w / 2 - 2, w / 2 + 2):
 							_px(x, y, hair.darkened(_rng.randf() * 0.15))
+				"mustache":
+					for x in range(w / 2 - 3, w / 2 + 3):
+						_px(x, my - 1, hair.darkened(0.1))
+					_px(w / 2 - 3, my, hair.darkened(0.1))
+					_px(w / 2 + 2, my, hair.darkened(0.1))
+				"stubble":
+					for y in range(my - 1, h):
+						for x in range(2, w - 2):
+							if _rng.randf() < 0.45 and not (y == my and absi(x - w / 2) <= 2):
+								_px(x, y, skin.lerp(hair, 0.45))
+			var scar: int = o.get("scar", 0)
+			if scar != 0:
+				# cicatriz diagonal sobre um olho
+				var sx := ex1 if scar < 0 else ex2
+				for k in 5:
+					_px(sx + k - 1, eye_y - 3 + k, skin.darkened(0.3).lerp(Color8(150, 70, 60), 0.4))
 			if o.has("mask"):
 				var mc: Color = o["mask"]
 				for y in range(eye_y + 2, h):

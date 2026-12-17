@@ -47,6 +47,9 @@ func _ready() -> void:
 			var c: KayCharacter = chars[i]
 			c.ap.play(a, 0.0)
 			c.ap.seek(c.ap.get_animation(a).length * FRACS[i], true)
+			if a.contains("eath"):
+				c.skeleton.position.y = BlockyBody.LIFT
+				c._settle_on_ground(1.0)
 			c.ap.pause()
 			if OS.has_environment("MDEBUG") and i == 0:
 				await get_tree().process_frame
