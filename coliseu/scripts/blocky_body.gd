@@ -81,6 +81,7 @@ static func has(kind: String) -> bool:
 ## Monta o corpo no esqueleto e devolve as malhas criadas (uma por osso).
 static func build(skeleton: Skeleton3D, kind: String) -> Array[MeshInstance3D]:
 	skeleton.transform = Transform3D(Basis.from_scale(Vector3.ONE * S), Vector3(0, LIFT, 0))
+	widen_shoulders(skeleton)
 	var o: Dictionary = OUTFITS[kind]
 	var rng := RandomNumberGenerator.new()
 	rng.seed = hash(kind)
@@ -113,6 +114,25 @@ static func build(skeleton: Skeleton3D, kind: String) -> Array[MeshInstance3D]:
 		ba.add_child(mi)
 		out.append(mi)
 	return out
+
+
+## Ombros mais largos: o braço do G6 nasce dentro do peito; com caixas
+## isso faz o braço atravessar o tronco. Só mexe na posição de descanso
+## (as animações giram os ossos, não os movem).
+const SHOULDER := Vector3(0.39, 1.6, 0.0)
+
+static func widen_shoulders(sk: Skeleton3D) -> void:
+	for side in ["L", "R"]:
+		var arm := sk.find_bone("arm_upper_" + side)
+		if arm < 0:
+			continue
+		var sh := sk.get_bone_parent(arm)
+		var target := Vector3(SHOULDER.x * (1.0 if side == "L" else -1.0), SHOULDER.y, SHOULDER.z)
+		var local := sk.get_bone_global_rest(sh).affine_inverse() * target
+		var rest := sk.get_bone_rest(arm)
+		rest.origin = local
+		sk.set_bone_rest(arm, rest)
+		sk.set_bone_pose_position(arm, local)
 
 
 static func _add(per_bone: Dictionary, bone: String, e: Dictionary) -> void:

@@ -10,6 +10,7 @@ const SCALE := 0.85
 ## Cada tipo escolhe as peças ("parts") e um tom de cor para cada uma.
 const G6_SCALE := 1.0
 const G6_ANIMS := "res://assets/g6/anims_male.res"
+const MELEE_ANIMS := "res://assets/g6/melee_anims.res"
 const G6_KINDS := {
 	"cavaleiro": {"parts": {"heavy_armor": Color(0.92, 0.9, 0.86), "heavy_boots": Color(0.85, 0.84, 0.8),
 		"heavy_gloves": Color(0.85, 0.84, 0.8), "heavy_helmet": Color(0.92, 0.9, 0.86)}},
@@ -130,6 +131,10 @@ func _build_g6() -> void:
 		ap.add_animation_library("g6", _g6_own)
 	if _g6_lib == null:
 		_g6_lib = load(G6_ANIMS)
+		# golpes, guarda e defesa próprios (IK; ver tools/melee_anims.gd)
+		var melee: AnimationLibrary = load(MELEE_ANIMS)
+		for a in melee.get_animation_list():
+			_g6_lib.add_animation(a, melee.get_animation(a))
 		for a in LOOPED:
 			if _g6_lib.has_animation(a):
 				_g6_lib.get_animation(a).loop_mode = Animation.LOOP_LINEAR
@@ -238,7 +243,7 @@ func blade_points() -> Array:
 
 func _idle_anim() -> String:
 	if G6_KINDS.has(kind):
-		return "Guard_2H" if two_handed else "Guard_1H"
+		return _m("Guard")
 	if two_handed and ap.has_animation("2H_Melee_Idle"):
 		return "2H_Melee_Idle"
 	if ap.has_animation("Idle_Combat"):
@@ -246,7 +251,22 @@ func _idle_anim() -> String:
 	return "Idle"
 
 
+## Nome da animação própria (M_...) com o sufixo de 1 ou 2 mãos.
+func _m(base: String) -> String:
+	return "M_%s_%s" % [base, "2H" if two_handed else "1H"]
+
+
 func _attack_anim(atk: int, slash_dir: float) -> String:
+	if G6_KINDS.has(kind):
+		match atk:
+			Fighter.Atk.SLASH:
+				return _m("Slash_R" if slash_dir > 0.0 else "Slash_L")
+			Fighter.Atk.OVERHEAD:
+				return _m("Overhead")
+			Fighter.Atk.STAB:
+				return _m("Stab")
+			Fighter.Atk.KICK:
+				return "Unarmed_Melee_Attack_Kick"
 	var pre := "2H" if two_handed else "1H"
 	match atk:
 		Fighter.Atk.SLASH:
@@ -263,6 +283,9 @@ func _attack_anim(atk: int, slash_dir: float) -> String:
 
 
 func _play(anim: String, blend := -1.0, speed := 1.0, restart := false) -> void:
+	# andar/correr com a arma em guarda (versões próprias)
+	if G6_KINDS.has(kind) and ap.has_animation(_m(anim)):
+		anim = _m(anim)
 	if not ap.has_animation(anim):
 		return
 	if anim != _anim or restart:
@@ -347,7 +370,7 @@ func animate(f: Fighter, delta: float) -> void:
 				_play(a, 0.05, ap.get_animation(a).length / maxf(f.state_duration, 0.1), true)
 		Fighter.State.IDLE:
 			if f.blocking:
-				_play("Blocking", 0.1)
+				_play(_m("Block") if G6_KINDS.has(kind) else "Blocking", 0.12)
 			elif _cheering:
 				_play("Cheer", 0.3)
 			elif not f.is_on_floor():
@@ -393,6 +416,11 @@ func get_timing(anim: String) -> Dictionary:
 	var a := ap.get_animation(anim)
 	var length := a.length
 	var result := {"start": length * 0.38, "end": length * 0.58, "len": length}
+	if a.has_marker("release_start"):
+		result["start"] = a.get_marker_time("release_start")
+		result["end"] = a.get_marker_time("release_end")
+		timing[anim] = result
+		return result
 	var bone := skeleton.find_bone("handslot.r")
 	if bone < 0:
 		bone = skeleton.find_bone("palm_R")
