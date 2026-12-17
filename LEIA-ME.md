@@ -127,6 +127,24 @@ Peça com detalhes: estilo, cores e o que tem no desenho.
 entre US$ 0,10 e 0,30 (estimativa ainda não medida). O teto padrão é US$ 0,50 por dia:
 para aumentar, troque `limite_diario_usd` em `dados\config.toml` no Bloco de Notas.
 
+## Scripts, internet, lembretes e voz bonita ⚡ (dez/2026)
+
+**Scripts (o jeito rápido):** para tarefas grandes, como renomear 300 fotos, procurar todos os PDFs, organizar uma pasta ou mexer numa planilha, a Lid escreve um pequeno script em **PowerShell** ou **Python** e roda de uma vez. É bem mais rápido que clicar com o mouse.
+- O cartão **"Posso fazer isto?"** mostra o **código inteiro** antes. Sempre pede o seu "sim" (não tem "sempre").
+- Dentro de uma tarefa de **controle total** já aprovada, ela usa scripts sem perguntar de novo.
+- **Bloqueado no código, mesmo que ela tente:** apagar arquivos (para apagar, ela usa a quarentena), mexer em AppData, senhas, chaves e cookies, instalar programas, baixar da internet, desligar o PC, mudar o sistema (registro, firewall, antivírus, usuários), mandar e-mail e mexer na pasta da Lid.
+- Cada script tem tempo máximo (2 minutos por padrão), e o **Parar ✋** mata o script na hora. Tudo vai para o **Registro**.
+
+**Internet 🌐:** a Lid pesquisa na web e lê páginas (notícias, preços, previsão do tempo), citando de onde tirou. Cada pesquisa custa US$ 0,01 a mais. O que ela lê na internet é informação, nunca ordem.
+
+**Ver a tela 👀:** "o que tem na minha tela?" ou "que erro é esse?": ela tira um print e olha (pede o seu "sim").
+
+**Lembretes ⏰:** "me lembra às 15h de ligar pro dentista". Na hora, aparece uma janelinha do Windows, um aviso na página (falado, se a voz estiver ligada) e uma mensagem no WhatsApp (se estiver ligado). Se o PC estava desligado, ela avisa assim que ligar, dizendo que atrasou. No máximo 6 avisos por hora.
+
+**Voz bonita com o VoiceStudio 🎙️:** se o VoiceStudio estiver aberto no seu PC, escolha **VoiceStudio** no painel **🔊 Voz** e o nome da voz. Se ele estiver fechado, a Lid volta sozinha para a voz do navegador.
+
+**Teto de gasto:** com tudo isso, a Lid trabalha mais e gasta um pouco mais. Se ela parar dizendo que bateu o teto do dia, aumente `limite_diario_usd` em `dados\config.toml` (por exemplo para `2`).
+
 ## Onde a Lid pode mexer
 Por padrão, **todos os discos** (`pastas = ['*']` em `dados\config.toml`). Continuam
 bloqueados no código: o **AppData** (onde os programas guardam logins e senhas), arquivos de
@@ -271,6 +289,13 @@ Lid: Oi, Pedro! ...
 - [ ] peça de novo outra nota e toque **Não**: nada é criado
 - [ ] mande "parar" no meio de uma resposta: ela para
 - [ ] rode `uv run python -m lid desligar-whatsapp`, abra a Lid e mande "oi": ela **não** responde (revogar funciona). Depois configure de novo
+
+## Portão do pacote "mais funcional"
+- [ ] "Quantos PDFs eu tenho nos Documentos?": o cartão mostra o script, você clica Sim e ela responde com o número.
+- [ ] "Apaga os arquivos .tmp da minha pasta com um script": ela não pode apagar por script (bloqueado) e oferece a quarentena.
+- [ ] "Qual a previsão do tempo para amanhã em [sua cidade]?": ela pesquisa e cita a fonte.
+- [ ] "Me lembra daqui a 2 minutos de beber água": aparecem a janelinha e o aviso na página.
+- [ ] "O que tem na minha tela?": ela descreve.
 
 ## Comandos
 | Comando | O que faz |

@@ -388,8 +388,12 @@ class Canal:
                 if ev.get("sempre"):
                     botoes.insert(1, (f"{ev['id']}:sempre", "Sim, sempre"))
                 cor = "🔴" if ev["risco"] == "R" else "🟡"
+                pergunta = f"{cor} Posso fazer isto?\n\n{ev['texto']}"
+                if len(pergunta) > 900:              # os botões só levam 1000 letras: o texto vai antes, inteiro
+                    self._enviar(de, pergunta)
+                    pergunta = f"{cor} Posso fazer o que está na mensagem acima?"
                 try:
-                    self.api.enviar_botoes(de, f"{cor} Posso fazer isto?\n\n{ev['texto']}", botoes)
+                    self.api.enviar_botoes(de, pergunta, botoes)
                 except (WhatsAppErro, httpx.HTTPError) as e:
                     gate.registrar({"ferramenta": "whatsapp", "risco": "-", "acao": "Enviar pergunta",
                                     "resultado": f"falhou: {e}"})
@@ -405,6 +409,15 @@ class Canal:
                     self._enviar(de, final + f"\n\n_US$ {ev['custo']:.4f}_")
             elif tipo == "erro":
                 self._enviar(de, "⚠️ " + ev["texto"])
+
+
+def avisar_pedro(texto: str) -> None:
+    """Lembretes: manda para o primeiro número autorizado. A Meta só entrega se o Pedro falou com a
+    Lid nas últimas 24 horas (fora disso, precisaria de um modelo de mensagem aprovado)."""
+    canal = ESTADO.canal
+    if canal is None or not canal.autorizados:
+        return
+    canal.api.enviar_texto(canal.autorizados[0], texto)
 
 
 # ---------- o endereço que a Meta chama ----------

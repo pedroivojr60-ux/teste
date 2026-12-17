@@ -97,3 +97,19 @@
 **Ainda não testado:** a Meta de verdade (inscrição do endereço, entrega, botões), o túnel de verdade e o cloudflared no Windows. Isso é o portão.
 
 **Pincel rápido (dez/2026, pedido do Pedro: "a casa ficou horrível"):** o modo controle total ganhou a ferramenta própria `tracar` (ao lado do conjunto de computador da API): o Claude manda dezenas de traços de uma vez, nas coordenadas do print, e o código desenha cada um com o botão apertado, com pontos intermediários a cada 6 px e o freio (Esc/Parar) conferido a cada traço. Tarefas de desenho ganham instruções de ilustração (contornos fechados, balde, conferir no print), esforço alto e até 60 rodadas. 4 testes novos (123 no total). **Não testado:** desenhar de verdade no Paint e o custo real (estimativa: US$ 0,50 a 1,00 por desenho caprichado, acima do teto diário padrão).
+
+## Pacote "mais funcional" (dez/2026, aguardando o portão)
+**Pedido do Pedro:** "quero que ela mexa no PC rápido igual o Codex e todo o resto, pode fazer tudo de uma vez… deixe ela o mais funcional possível".
+
+**Pronto:**
+- `lid/terminal.py` e a ferramenta vermelha `rodar_comando`: scripts PowerShell ou Python mostrados no cartão de confirmação; lista de bloqueio como segunda camada (apagar, segredos, instalar, rede, ofuscação, mudanças no sistema, e-mail, pasta da Lid); pasta precisa estar liberada; tempo máximo; Parar mata o processo; saída marcada como dado. Também disponível dentro do controle total (sem nova confirmação, com a mesma lista de bloqueio e registro).
+- Pesquisa e leitura de páginas pela API (`web_search`/`web_fetch`), com o custo das pesquisas somado e `pause_turn` continuado.
+- `ver_tela` (amarelo).
+- `lid/lembretes.py`: criar, listar, cancelar; vigia pelo relógio a cada 15 s; atrasados avisam que atrasaram; no máximo 6 por hora; saídas: janelinha do Windows, página (falada) e WhatsApp.
+- VoiceStudio como motor de voz opcional (`/api/voz`), com volta automática para a voz do navegador.
+- WhatsApp: confirmação com código comprido manda o código antes dos botões.
+- Até 25 rodadas de ferramentas por resposta; instruções para fazer a tarefa inteira sem perguntar o que dá para descobrir.
+
+**Testado e funcionou (no computador da nuvem):** 168 testes automáticos (45 novos): scripts Python de verdade (saída, erro, tempo esgotado, Parar), lista de bloqueio (15 perigosos bloqueados, 6 normais passando), vermelho sempre perguntando, simulação, script dentro do controle total, lembretes (relógio, uma vez só, atraso, limite por hora, canal quebrado), avisos na página, pesquisa com pausa e custo, VoiceStudio aberto e fechado, WhatsApp com código comprido.
+
+**Ainda não testado:** PowerShell de verdade no Windows, a janelinha do Windows, o print do `ver_tela`, o VoiceStudio de verdade e a pesquisa com o Claude de verdade. Isso é o portão.

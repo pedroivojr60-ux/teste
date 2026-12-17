@@ -18,6 +18,11 @@ PRECOS = {
     "claude-haiku-5-5": (0.10, 0.50, 0.01),
 }
 ESCRITA_CACHE = 1.25
+PRECO_PESQUISA = 10.00 / 1000        # US$ por pesquisa na web (ler páginas não é cobrado à parte)
+
+# ferramentas que rodam nos servidores da Anthropic: a Lid pesquisa e lê páginas sozinha
+WEB = [{"type": "web_search_20260318", "name": "web_search", "max_uses": 5},
+       {"type": "web_fetch_20260318", "name": "web_fetch", "max_uses": 5}]
 
 RECUSA = "Desculpa, não consigo ajudar com esse pedido."
 
@@ -64,7 +69,9 @@ def _custo_da_resposta(resposta) -> tuple[int, int, float]:
         saida += t.output_tokens
         gasto += custo(getattr(t, "model", None) or resposta.model,
                        t.input_tokens, t.output_tokens, escrita, leitura)
-    return entrada, saida, gasto
+    servidor = getattr(resposta.usage, "server_tool_use", None)
+    pesquisas = getattr(servidor, "web_search_requests", 0) or 0
+    return entrada, saida, gasto + pesquisas * PRECO_PESQUISA
 
 
 def para_historico(blocos: list[dict]) -> list[dict]:
@@ -118,7 +125,7 @@ def pensar(mensagens: list[dict], sistema: str = "", esforco: str = "low",
 
 
 Executor = Callable[[str, dict], tuple[str, str]]
-MAX_RODADAS = 5
+MAX_RODADAS = 25          # idas e vindas com ferramentas numa resposta (tarefas grandes de uma vez)
 
 
 def pensar_aos_poucos(mensagens: list[dict], sistema: str = "", esforco: str = "low",
@@ -162,6 +169,17 @@ def pensar_aos_poucos(mensagens: list[dict], sistema: str = "", esforco: str = "
         if resposta.texto and not resposta.recusada:
             textos.append(resposta.texto)
         turno = {"role": "assistant", "content": para_historico(resposta.conteudo)}
+        for bloco in final.content:                    # pesquisas na web: aparecem na conversa
+            if bloco.type == "server_tool_use":
+                pedido = bloco.input if isinstance(bloco.input, dict) else {}
+                if bloco.name == "web_search":
+                    yield Acao(f"🌐 pesquisou: {pedido.get('query', '')}")
+                elif bloco.name == "web_fetch":
+                    yield Acao(f"🌐 leu a página: {pedido.get('url', '')}")
+        if final.stop_reason == "pause_turn":          # a API pausou uma pesquisa longa: continua
+            novas.append(turno)
+            conversa.append(turno)
+            continue
         usos = [b for b in final.content if b.type == "tool_use"]
         if final.stop_reason != "tool_use" or not usos or executar is None:
             break

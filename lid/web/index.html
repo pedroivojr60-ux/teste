@@ -41,6 +41,10 @@
     outline: 2px solid var(--destaque); outline-offset: 2px; }
   form .caixa textarea:focus-visible { outline: none; }
 
+  .codigo-cartao { margin: 8px 0 0; padding: 10px 12px; max-height: 320px; overflow: auto; border-radius: 10px;
+    background: color-mix(in srgb, var(--texto) 7%, transparent); font: 12.5px/1.45 ui-monospace, Consolas, monospace;
+    white-space: pre-wrap; word-break: break-word; }
+
   /* ---------- topo ---------- */
   header {
     display: flex; align-items: center; gap: 8px; flex-wrap: wrap; padding: 10px 18px;
@@ -225,6 +229,14 @@
   <label class="opcao"><input type="checkbox" id="voz-ler"> <span>Ler as respostas da Lid em voz alta</span></label>
   <label class="opcao"><input type="checkbox" id="voz-conversa"> <span>Modo conversa: depois que a Lid responde, o microfone abre de novo sozinho</span></label>
   <h3>Qual voz</h3>
+  <div class="linha">
+    <label>Motor <select id="voz-motor">
+      <option value="navegador">Windows/Edge (grátis, já vem)</option>
+      <option value="voicestudio">VoiceStudio (no seu PC, mais natural)</option>
+    </select></label>
+    <input id="voz-vs-nome" placeholder="voz do VoiceStudio (vazio = padrão)" style="min-width:220px">
+  </div>
+  <p class="dica" id="voz-vs-estado"></p>
   <div class="linha">
     <select id="voz-escolha"></select>
     <label>Velocidade <input type="range" id="voz-velocidade" min="0.7" max="1.5" step="0.05" value="1.05"></label>
@@ -449,7 +461,14 @@
     cartao.className = "confirmar " + ev.risco;
     cartao.dataset.id = ev.id;
     const p = document.createElement("p");
-    p.textContent = (ev.risco === "R" ? "⚠️ Ação importante (pergunto toda vez). " : "") + "Posso fazer isto? " + ev.texto;
+    const [frase, codigo] = ev.texto.split(/\n*```\n?/);
+    p.textContent = (ev.risco === "R" ? "⚠️ Ação importante (pergunto toda vez). " : "") + "Posso fazer isto? " + frase;
+    if (codigo !== undefined) {
+      const pre = document.createElement("pre");
+      pre.className = "codigo-cartao";
+      pre.textContent = codigo.replace(/\n?```\s*$/, "");
+      p.appendChild(pre);
+    }
     const linha = document.createElement("span");
     linha.className = "linha";
     const opcoes = [["sim", "Sim"], ...(ev.sempre ? [["sempre", "Sim, e não pergunte de novo até fechar a Lid"]] : []), ["nao", "Não"]];
@@ -553,14 +572,73 @@
       .trim();
   }
 
+  // ---------- VoiceStudio (programa de voz no próprio PC, porta 3900) ----------
+  const motorVoz = document.getElementById("voz-motor");
+  const nomeVs = document.getElementById("voz-vs-nome");
+  const estadoVs = document.getElementById("voz-vs-estado");
+  motorVoz.value = lerAjuste("motor", "navegador");
+  nomeVs.value = lerAjuste("vs-nome", "");
+  motorVoz.addEventListener("change", () => { guardarAjuste("motor", motorVoz.value); conferirVoiceStudio(); });
+  nomeVs.addEventListener("change", () => guardarAjuste("vs-nome", nomeVs.value.trim()));
+  let vsNoAr = false;
+  let audioAtual = null;
+  let rodadaDeFala = 0;
+  async function conferirVoiceStudio() {
+    try {
+      const r = await fetch("/api/voz/estado", { headers: cabecalho() });
+      vsNoAr = r.ok && (await r.json()).voicestudio;
+    } catch (e) { vsNoAr = false; }
+    estadoVs.textContent = motorVoz.value !== "voicestudio" ? ""
+      : vsNoAr ? "✅ VoiceStudio encontrado. A voz sai dele, sem internet e sem custo."
+      : "⚠️ Não achei o VoiceStudio aberto. Enquanto isso, a Lid usa a voz do Windows.";
+  }
+  document.getElementById("abrir-voz").addEventListener("click", conferirVoiceStudio);
+
+  function falarComVoiceStudio(frases, depois, rodada) {
+    // junta frases em pedaços de até ~300 letras: menos pedidos, fala mais fluida
+    const pedacos = [];
+    for (const f of frases) {
+      if (pedacos.length && (pedacos[pedacos.length - 1] + " " + f).length <= 300) pedacos[pedacos.length - 1] += " " + f;
+      else pedacos.push(f);
+    }
+    const pedir = (t) => fetch("/api/voz", { method: "POST", headers: cabecalho(),
+      body: JSON.stringify({ texto: t, voz: nomeVs.value.trim(), velocidade: Number(velocidade.value) }) })
+      .then((r) => { if (!r.ok) throw new Error(); return r.blob(); });
+    let proximo = pedir(pedacos[0]);
+    const tocar = (i) => {
+      if (rodada !== rodadaDeFala) return;
+      proximo.then((blob) => {
+        if (rodada !== rodadaDeFala) return;
+        if (i + 1 < pedacos.length) proximo = pedir(pedacos[i + 1]);   // prepara o próximo enquanto este toca
+        audioAtual = new Audio(URL.createObjectURL(blob));
+        audioAtual.onended = () => (i + 1 < pedacos.length ? tocar(i + 1) : depois?.());
+        audioAtual.onerror = () => depois?.();
+        audioAtual.play().catch(() => depois?.());
+      }).catch(() => {                       // o VoiceStudio falhou: o resto vai com a voz do Windows
+        if (rodada !== rodadaDeFala) return;
+        vsNoAr = false;
+        falarComNavegador(pedacos.slice(i), depois);
+      });
+    };
+    tocar(0);
+  }
+
   // fala em pedaços (frases): vozes online cortam textos longos
   function falar(texto, depois) {
-    if (!sintese || !texto) { depois?.(); return; }
+    const rodada = ++rodadaDeFala;
+    if (audioAtual) { audioAtual.pause(); audioAtual = null; }
+    if (!texto) { depois?.(); return; }
+    const frases = paraFalar(texto).split(/(?<=[.!?…])\s+/).filter((f) => f.trim());
+    if (!frases.length) { depois?.(); return; }
+    if (motorVoz.value === "voicestudio" && vsNoAr) { if (sintese) sintese.cancel(); falarComVoiceStudio(frases, depois, rodada); return; }
+    falarComNavegador(frases, depois);
+  }
+
+  function falarComNavegador(frases, depois) {
+    if (!sintese) { depois?.(); return; }
     sintese.cancel();
     const nome = escolhaVoz.value;
     const voz = vozesEmPortugues().find((v) => v.name === nome) || vozesEmPortugues()[0];
-    const frases = paraFalar(texto).split(/(?<=[.!?…])\s+/).filter((f) => f.trim());
-    if (!frases.length) { depois?.(); return; }
     frases.forEach((frase, i) => {
       const u = new SpeechSynthesisUtterance(frase.trim());
       if (voz) u.voice = voz;
@@ -570,7 +648,11 @@
       sintese.speak(u);
     });
   }
-  function pararDeFalar() { if (sintese) sintese.cancel(); }
+  function pararDeFalar() {
+    rodadaDeFala++;
+    if (audioAtual) { audioAtual.pause(); audioAtual = null; }
+    if (sintese) sintese.cancel();
+  }
   function avisarPorVoz(texto) { if (caixaLer.checked) falar(texto); }
 
   function depoisDaResposta(texto) {
@@ -850,6 +932,24 @@
       mostrarSimulacao((await r.json()).ligada);
     } catch (e) { mostrarErro(SEM_SERVIDOR); }
   });
+  // ---------- lembretes e avisos (a Lid avisa sozinha na hora marcada) ----------
+  let ultimoAviso = Date.now() / 1000;
+  async function buscarAvisos() {
+    if (!token) return;
+    try {
+      const r = await fetch("/api/avisos?depois=" + ultimoAviso, { headers: cabecalho() });
+      if (!r.ok) return;
+      for (const aviso of (await r.json()).avisos) {
+        ultimoAviso = Math.max(ultimoAviso, aviso.quando);
+        bolha("lid", aviso.texto);
+        avisarPorVoz(aviso.texto);
+      }
+    } catch (e) {}
+  }
+  setInterval(buscarAvisos, 15000);
+  setTimeout(conferirVoiceStudio, 2500);
+  setInterval(() => { if (motorVoz.value === "voicestudio") conferirVoiceStudio(); }, 60000);
+
   // ---------- senha ao abrir ----------
   const telaSenha = document.getElementById("entrada-senha");
   const campoSenha = document.getElementById("senha");

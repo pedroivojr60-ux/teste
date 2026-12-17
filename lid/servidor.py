@@ -21,7 +21,8 @@ from fastapi import FastAPI, Header, HTTPException
 from fastapi.responses import FileResponse, JSONResponse, StreamingResponse
 from pydantic import BaseModel
 
-from lid import acoes, cerebro, cofre, config, controle, erros, ferramentas, gate, maos, memoria, persona, senha
+from lid import (acoes, cerebro, cofre, config, controle, erros, ferramentas, gate, lembretes, maos, memoria,
+                 persona, senha)
 
 ENDERECO = "127.0.0.1"
 PORTA = 8765
@@ -190,7 +191,8 @@ def _trabalhar(texto: str, fila: queue.Queue, conversa: Conversa | None = None, 
         pergunta = {"role": "user", "content": blocos + [{"type": "text", "text": texto}]}
         mensagens = conversa.mensagens + [pergunta]
         resposta = None
-        for item in cerebro.pensar_aos_poucos(mensagens, persona.SISTEMA, ferramentas=ferramentas.FERRAMENTAS,
+        for item in cerebro.pensar_aos_poucos(mensagens, persona.SISTEMA, esforco="medium",
+                                              ferramentas=ferramentas.FERRAMENTAS + cerebro.WEB,
                                               executar=executar, parar=gate.PARADO.is_set):
             if isinstance(item, str):
                 fila.put({"tipo": "texto", "texto": item})
@@ -314,6 +316,54 @@ def restaurar(pedido: Restaurar, x_token: str | None = Header(None)) -> dict:
     return {"texto": texto}
 
 
+# ---------- lembretes e avisos ----------
+
+@app.get("/api/avisos")
+def avisos(depois: float = 0, x_token: str | None = Header(None)) -> dict:
+    _checar(x_token)
+    return {"avisos": [a for a in lembretes.PARA_A_PAGINA if a["quando"] > depois]}
+
+
+# ---------- voz pelo VoiceStudio (programa de voz no próprio PC) ----------
+VOICESTUDIO = "http://127.0.0.1:3900"
+
+
+class Fala(BaseModel):
+    texto: str
+    voz: str = ""
+    velocidade: float = 1.0
+
+
+@app.get("/api/voz/estado")
+def voz_estado(x_token: str | None = Header(None)) -> dict:
+    _checar(x_token)
+    import httpx
+    try:
+        r = httpx.get(f"{VOICESTUDIO}/.well-known/voicestudio-speech", timeout=1.5)
+        return {"voicestudio": r.status_code == 200}
+    except httpx.HTTPError:
+        return {"voicestudio": False}
+
+
+@app.post("/api/voz")
+def voz(pedido: Fala, x_token: str | None = Header(None)):
+    _checar(x_token)
+    import httpx
+    from fastapi.responses import Response
+    texto = pedido.texto.strip()[:1500]
+    if not texto:
+        raise HTTPException(400, "Nada para falar.")
+    try:
+        r = httpx.post(f"{VOICESTUDIO}/v1/audio/speech", timeout=120, json={
+            "model": "tts-1", "input": texto, "voice": pedido.voz.strip() or "alloy",
+            "response_format": "mp3", "speed": min(max(pedido.velocidade, 0.5), 2.0)})
+    except httpx.HTTPError:
+        raise HTTPException(503, "O VoiceStudio não respondeu.") from None
+    if r.status_code != 200:
+        raise HTTPException(502, f"O VoiceStudio recusou ({r.status_code}).")
+    return Response(r.content, media_type=r.headers.get("content-type", "audio/mpeg"))
+
+
 @app.get("/api/config")
 def ver_config(x_token: str | None = Header(None)) -> dict:
     _checar(x_token)
@@ -394,6 +444,8 @@ def iniciar(abrir_navegador: bool = True) -> int:
     url = f"http://{ENDERECO}:{PORTA}/?t={TOKEN}"
     from lid import whatsapp
     threading.Thread(target=whatsapp.ligar_se_configurado, daemon=True).start()
+    lembretes.SAIDAS[:] = [lembretes.janelinha_do_windows, whatsapp.avisar_pedro]
+    lembretes.ligar_vigia()
     print("A Lid está no ar! O Microsoft Edge vai abrir sozinho.")
     print(f"Se não abrir, copie este endereço no Edge ou no Chrome: {url}")
     print("Para desligar a Lid, feche esta janela.")
