@@ -95,11 +95,54 @@ static func paint(img: Image, rc: Rect2i, face: String, slot: String, style: Arr
 					if (x + y * 2) % 5 == 0:
 						_px(x, y, c1.darkened(0.25))
 		"fur":
-			_fill(c1, 0.16)
-			for i in w * h / 5:
+			_fill(c1, 0.1)
+			for i in w * h / 7:
 				var x := _rng.randi_range(0, w - 1)
 				var y := _rng.randi_range(0, h - 1)
 				_vline(x, y, mini(h - 1, y + 2), c1.darkened(0.3))
+		# ---- armas
+		"blade", "blade_tip":
+			_fill(c1, 0.025)
+			if face in ["front", "back"]:
+				_vline(0, 0, h - 1, c1.lightened(0.4))
+				_vline(w - 1, 0, h - 1, c1.lightened(0.4))
+				if kind == "blade" and w >= 6:
+					_vline(w / 2, h / 6, h - 1, c1.darkened(0.25))
+					_vline(w / 2 - 1, h / 6, h - 1, c1.darkened(0.12))
+				for y in range(0, h, 7):
+					_px(_rng.randi_range(1, maxi(1, w - 2)), y, c1.lightened(0.25))
+			elif face in ["right", "left"]:
+				_fill(c1.lightened(0.3), 0.02)
+			else:
+				_fill(c1.darkened(0.1), 0.02)
+		"edge":
+			_fill(c1.lightened(0.3), 0.03)
+		"metal":
+			_fill(c1, 0.05)
+			_rows(0, 0, c1.lightened(0.3))
+			_rows(h - 1, h - 1, c1.darkened(0.35))
+			if w > 3:
+				_vline(0, 0, h - 1, c1.lightened(0.15))
+				_vline(w - 1, 0, h - 1, c1.darkened(0.25))
+		"gem":
+			_fill(c1, 0.05)
+			_px(0, 0, c1.lightened(0.6))
+			_rows(h - 1, h - 1, c1.darkened(0.4))
+		"grip":
+			_fill(c1, 0.04)
+			for y in h:
+				for x in w:
+					if (x + y) % 4 == 0:
+						_px(x, y, c1.darkened(0.4))
+					elif (x + y) % 4 == 1:
+						_px(x, y, c1.lightened(0.15))
+		"wood":
+			_fill(c1, 0.04)
+			for x in w:
+				if _rng.randf() < 0.35:
+					_vline(x, 0, h - 1, c1.darkened(0.2))
+			for i in h / 12:
+				_px(_rng.randi_range(0, w - 1), _rng.randi_range(0, h - 1), c1.darkened(0.45))
 		# ---- capacetes
 		"great_helm":
 			_plate(face, c1)
@@ -122,6 +165,17 @@ static func paint(img: Image, rc: Rect2i, face: String, slot: String, style: Arr
 				_rows(h - 1, h - 1, c1.darkened(0.35))
 				for x in range(1, w, 4):
 					_px(x, h - 2, c1.lightened(0.35))
+		"great_helm_ridge", "gladiator_cheek":
+			_plate(face, c1.lightened(0.08) if kind.ends_with("ridge") else c1)
+			if kind == "gladiator_cheek" and face in ["right", "left"]:
+				for y in range(2, h - 2, 3):
+					_px(w / 2, y, c1.lightened(0.4))
+		"tabard_flap":
+			_fill(c1, 0.05)
+			if face in ["front", "back"]:
+				_vline(w / 2, 0, h - 1, c2)
+				_vline(w / 2 - 1, 0, h - 1, c2)
+				_rows(h - 2, h - 1, c1.darkened(0.3))
 		"gladiator_crest":
 			_fill(Color8(170, 30, 28), 0.15)
 			for x in w:
@@ -332,10 +386,16 @@ static func _hair_row(y: int, hair: Color) -> void:
 
 # ---------------------------------------------------------------- pixels
 
+## Preenche com variação suave: manchas de 2x2 pixels + um pouco de grão,
+## para o pano/metal não parecer cascalho.
 static func _fill(c: Color, noise: float) -> void:
+	var cells := {}
 	for y in _rc.size.y:
 		for x in _rc.size.x:
-			var n := _rng.randf_range(-noise, noise)
+			var key := Vector2i(x >> 1, y >> 1)
+			if not cells.has(key):
+				cells[key] = _rng.randf_range(-noise, noise) * 0.6
+			var n: float = cells[key] + _rng.randf_range(-noise, noise) * 0.2
 			_px(x, y, Color(c.r + n, c.g + n, c.b + n))
 
 

@@ -39,6 +39,7 @@ func _ready() -> void:
 			c.ap.play(a, 0.0)
 			c.ap.seek(c.ap.get_animation(a).length * FRAC, true)
 			c.ap.pause()
+			c.ap.advance(0)
 	var cam := Camera3D.new()
 	add_child(cam)
 	cam.position = Vector3(0, 1.6, -4.5)
@@ -52,4 +53,42 @@ func _ready() -> void:
 	await get_tree().create_timer(0.2).timeout
 	await RenderingServer.frame_post_draw
 	get_viewport().get_texture().get_image().save_png(out_dir.path_join("compare_side.png"))
+	# closes: 3 de cada vez, de frente, e de trás
+	for g in range(0, anims.size(), 3):
+		var cx := -(anims.size() - 1) * 0.7 + (g + 1) * 1.4
+		cam.fov = 40
+		cam.position = Vector3(cx, 1.3, -3.4)
+		cam.look_at(Vector3(cx, 1.0, 0))
+		await get_tree().create_timer(0.2).timeout
+		await RenderingServer.frame_post_draw
+		get_viewport().get_texture().get_image().save_png(out_dir.path_join("close_%d.png" % g))
+	cam.position = Vector3(0, 1.5, 4.5)
+	cam.fov = 75
+	cam.look_at(Vector3(0, 1.0, 0))
+	await get_tree().create_timer(0.2).timeout
+	await RenderingServer.frame_post_draw
+	get_viewport().get_texture().get_image().save_png(out_dir.path_join("compare_back.png"))
+	if OS.get_cmdline_user_args().has("--weapons"):
+		for c in get_children():
+			if c is KayCharacter:
+				c.visible = false
+		for i in Weapons.count():
+			var w := Weapons.build_mesh(String(Weapons.get_weapon(i)["id"]))
+			add_child(w)
+			w.position = Vector3(-2.5 + i * 1.0, 0.95, 0)
+			w.rotation.y = PI
+		cam.fov = 45
+		cam.position = Vector3(0, 1.1, -5.2)
+		cam.look_at(Vector3(0, 1.0, 0))
+		await get_tree().create_timer(0.2).timeout
+		await RenderingServer.frame_post_draw
+		get_viewport().get_texture().get_image().save_png(out_dir.path_join("weapons.png"))
+		for i in Weapons.count():
+			pass
+		cam.fov = 22
+		cam.position = Vector3(-2.0, 1.4, -3.0)
+		cam.look_at(Vector3(-2.0, 1.25, 0))
+		await get_tree().create_timer(0.2).timeout
+		await RenderingServer.frame_post_draw
+		get_viewport().get_texture().get_image().save_png(out_dir.path_join("weapons_close.png"))
 	get_tree().quit()

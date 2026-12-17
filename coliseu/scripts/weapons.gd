@@ -93,6 +93,11 @@ static func _max_y(n: Node, xf: Transform3D) -> float:
 ## cabo na origem e a lâmina para +Y).
 static func build_mesh(id: String, _first_person := false) -> Node3D:
 	var w := find(id)
+	if BlockyWeapons.has(id):
+		var holder := Node3D.new()
+		holder.name = "Weapon"
+		holder.add_child(BlockyWeapons.build(id))
+		return holder
 	if w.has("scene"):
 		var inst := (load(String(w["scene"])) as PackedScene).instantiate() as Node3D
 		var holder := Node3D.new()

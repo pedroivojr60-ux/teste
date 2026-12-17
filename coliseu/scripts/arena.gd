@@ -157,7 +157,8 @@ func _environment() -> void:
 	env.sky = sky
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
 	env.ambient_light_energy = 0.9
-	env.ambient_light_sky_contribution = 1.0
+	env.ambient_light_color = Color(0.86, 0.78, 0.7)
+	env.ambient_light_sky_contribution = 0.55   # sombras menos azuladas
 	env.reflected_light_source = Environment.REFLECTION_SOURCE_SKY
 	env.tonemap_mode = Environment.TONE_MAPPER_ACES
 	env.tonemap_exposure = 1.0

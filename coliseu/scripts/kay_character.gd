@@ -214,13 +214,15 @@ func set_weapon(w: Dictionary) -> void:
 	if weapon_node:
 		weapon_node.queue_free()
 	weapon_node = Weapons.build_mesh(String(w["id"]), false)
+	weapon_tip = Weapons.tip_length(weapon_node)
 	if hand.has_node("Slot"):
 		hand.get_node("Slot").add_child(weapon_node)
-		weapon_node.scale *= 1.3 / G6_SCALE   # armas mais robustas, como os corpos de blocos
+		if BlockyBody.has(kind):
+			# o esqueleto foi encolhido por S: a arma volta ao tamanho real (metros)
+			weapon_node.scale *= 1.15 / BlockyBody.S
 	else:
 		hand.add_child(weapon_node)
 	two_handed = bool(w.get("two_handed", false))
-	weapon_tip = Weapons.tip_length(weapon_node)
 	_last_state = -1
 
 

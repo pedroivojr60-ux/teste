@@ -57,7 +57,7 @@ func _on_weapon_changed() -> void:
 
 func _build_bar() -> void:
 	bar_root = Node3D.new()
-	bar_root.position = Vector3(0, 2.35, 0)
+	bar_root.position = Vector3(0, 2.2, 0)
 	add_child(bar_root)
 	var bg := MeshInstance3D.new()
 	var q := QuadMesh.new()
