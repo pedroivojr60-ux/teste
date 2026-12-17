@@ -79,10 +79,12 @@ static func has(kind: String) -> bool:
 
 
 ## Monta o corpo no esqueleto e devolve as malhas criadas (uma por osso).
-static func build(skeleton: Skeleton3D, kind: String) -> Array[MeshInstance3D]:
+static func build(skeleton: Skeleton3D, kind: String, variant := 0) -> Array[MeshInstance3D]:
 	skeleton.transform = Transform3D(Basis.from_scale(Vector3.ONE * S), Vector3(0, LIFT, 0))
 	widen_shoulders(skeleton)
 	var o: Dictionary = OUTFITS[kind]
+	if variant != 0:
+		o = _vary(o, variant)
 	var rng := RandomNumberGenerator.new()
 	rng.seed = hash(kind)
 	var per_bone := {}   # osso -> lista de caixas
@@ -102,6 +104,11 @@ static func build(skeleton: Skeleton3D, kind: String) -> Array[MeshInstance3D]:
 			_add(per_bone, "head", BlockMesh.box(piece[0], piece[1], [h[0] + piece[2], h[1]], "helmet", Basis.IDENTITY, piece[3]))
 	elif o.get("long_hair", false):
 		_add(per_bone, "head", BlockMesh.box(Vector3(0.3, 0.2, 0.07), Vector3(0, 0.2, -0.165), ["hair"], "hair"))
+	# polegares (a mão segura o cabo)
+	for sd in ["L", "R"]:
+		var hs: Array = o.get("hand", ["skin"])
+		_add(per_bone, "palm_" + sd, BlockMesh.box(Vector3(0.035, 0.06, 0.04),
+			Vector3(0.05 * (1.0 if sd == "L" else -1.0), 0.04, 0.03), hs, "hand"))
 	for e in o.get("extras", []):
 		_extras(per_bone, String(e), o)
 	var out: Array[MeshInstance3D] = []
@@ -133,6 +140,28 @@ static func widen_shoulders(sk: Skeleton3D) -> void:
 		rest.origin = local
 		sk.set_bone_rest(arm, rest)
 		sk.set_bone_pose_position(arm, local)
+
+
+## Variação por lutador: tom de pele, cabelo, barba e cores das roupas de
+## pano (os brasões dos cavaleiros ficam como estão).
+const HAIRS := [Color8(30, 24, 20), Color8(70, 50, 30), Color8(110, 70, 40), Color8(160, 110, 60), Color8(200, 160, 90), Color8(120, 110, 100)]
+const CLOTH := ["jerkin", "pants", "cloth", "hood", "skirt", "exec_hood", "wraps", "fur", "leather", "glove", "boot"]
+
+static func _vary(base: Dictionary, variant: int) -> Dictionary:
+	var o := base.duplicate(true)
+	var r := RandomNumberGenerator.new()
+	r.seed = variant
+	o["skin"] = r.randi_range(0, SKIN.size() - 1)
+	o["hair"] = HAIRS[r.randi_range(0, HAIRS.size() - 1)]
+	if not o.has("mask"):
+		o["beard"] = r.randf() < 0.45 or bool(base.get("beard", false)) and r.randf() < 0.7
+	for slot in o:
+		var v = o[slot]
+		if v is Array and v.size() > 1 and v[0] in CLOTH and v[1] is Color:
+			var c: Color = v[1]
+			var h := fposmod(c.h + r.randf_range(-0.05, 0.05), 1.0)
+			v[1] = Color.from_hsv(h, clampf(c.s * r.randf_range(0.8, 1.2), 0.0, 1.0), clampf(c.v * r.randf_range(0.82, 1.15), 0.0, 1.0))
+	return o
 
 
 static func _add(per_bone: Dictionary, bone: String, e: Dictionary) -> void:

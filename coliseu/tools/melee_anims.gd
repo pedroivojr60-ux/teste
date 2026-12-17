@@ -66,6 +66,24 @@ const ATTACKS := {
 	],
 }
 
+## Reações (a partir da guarda): dg = deslocamento do cabo, tip = giro da
+## lâmina para trás (rad), yaw/pitch do tronco. Pitch negativo = para trás.
+const REACTIONS := {
+	# levou um golpe: tronco joga para trás e de lado, arma sai da linha
+	"Hit": [
+		{"t": 0.0, "dg": Vector3.ZERO},
+		{"t": 0.14, "dg": Vector3(-0.12, 0.1, -0.28), "tip": 0.5, "yaw": 0.55, "pitch": -0.6, "head_keep": 0.0},
+		{"t": 0.4, "dg": Vector3(-0.08, 0.04, -0.16), "tip": 0.3, "yaw": 0.3, "pitch": -0.32, "head_keep": 0.4},
+		{"t": 1.0, "dg": Vector3.ZERO},
+	],
+	# defendeu: a arma recua com o impacto e volta
+	"BlockHit": [
+		{"t": 0.0, "block": true, "dg": Vector3.ZERO},
+		{"t": 0.12, "block": true, "dg": Vector3(0.04, -0.06, -0.2), "yaw": -0.1, "pitch": -0.16},
+		{"t": 1.0, "block": true, "dg": Vector3.ZERO},
+	],
+}
+
 ## Defesa: a lâmina atravessada na frente do rosto/ombro.
 const BLOCK_1H := {"g": Vector3(-0.38, 1.6, 0.6), "d": Vector3(1.0, 0.55, 0.12), "e": Vector3(0.0, 0.35, 1.0), "yaw": 0.12, "pitch": 0.05, "pole": Vector3(-1.0, -0.4, -0.2), "lh": Vector3(0.32, 1.15, 0.35)}
 const BLOCK_2H := {"g": Vector3(-0.28, 1.55, 0.62), "d": Vector3(1.0, 0.42, 0.1), "e": Vector3(0.0, 0.35, 1.0), "yaw": 0.1, "pitch": 0.05, "pole": Vector3(-1.0, -0.6, -0.2)}
@@ -139,6 +157,21 @@ func _run() -> void:
 			a.add_marker("release_start", 0.4)
 			a.add_marker("release_end", 0.62)
 			lib.add_animation("M_" + name + sfx, a)
+		# reações
+		for name in REACTIONS:
+			var rk := []
+			for k in REACTIONS[name]:
+				var base_k: Dictionary = (blk if k.has("block") else guard).duplicate()
+				base_k["t"] = k["t"]
+				base_k["g"] = (base_k["g"] as Vector3) + (k["dg"] as Vector3)
+				if k.has("tip"):
+					base_k["d"] = Basis(Vector3.RIGHT, -float(k["tip"])) * (base_k["d"] as Vector3)
+					base_k["e"] = Basis(Vector3.RIGHT, -float(k["tip"])) * (base_k["e"] as Vector3)
+				base_k["yaw"] = float(base_k.get("yaw", 0.0)) + float(k.get("yaw", 0.0))
+				base_k["pitch"] = float(base_k.get("pitch", 0.0)) + float(k.get("pitch", 0.0))
+				base_k["head_keep"] = float(k.get("head_keep", 1.0))
+				rk.append(base_k)
+			lib.add_animation("M_" + name + sfx, _bake(stance, 0.6, false, _sample_at.bind(rk), two))
 		# locomoção com a arma em guarda
 		for loco in GAITS:
 			var gp: Dictionary = GAITS[loco]
@@ -208,6 +241,7 @@ func _sample(keys: Array, t: float) -> Dictionary:
 	out["e"] = bas.x
 	out["yaw"] = lerpf(float(k1.get("yaw", 0.0)), float(k2.get("yaw", 0.0)), s)
 	out["pitch"] = lerpf(float(k1.get("pitch", 0.0)), float(k2.get("pitch", 0.0)), s)
+	out["head_keep"] = lerpf(float(k1.get("head_keep", 1.0)), float(k2.get("head_keep", 1.0)), s)
 	var p1: Vector3 = k1.get("pole", Vector3(-1.0, -0.8, -0.3))
 	var p2: Vector3 = k2.get("pole", Vector3(-1.0, -0.8, -0.3))
 	out["pole"] = p1.lerp(p2, s)
@@ -313,7 +347,8 @@ func _apply_pose(k: Dictionary, two: bool) -> void:
 	var pitch := float(k.get("pitch", 0.0))
 	# tronco: giro e inclinação (a cabeça compensa para continuar olhando o alvo)
 	_rotate_tree(torso, Quaternion(Vector3.UP, yaw) * Quaternion(Vector3.RIGHT, pitch))
-	_rotate_tree(head, Quaternion(Vector3.RIGHT, -pitch * 0.7) * Quaternion(Vector3.UP, -yaw * 0.75))
+	var keep := float(k.get("head_keep", 1.0))
+	_rotate_tree(head, Quaternion(Vector3.RIGHT, -pitch * 0.7 * keep) * Quaternion(Vector3.UP, -yaw * 0.75 * keep))
 	# chaves relativas ao peito (que acompanha andar/girar)
 	var xf := _chest() * chest0.affine_inverse()
 	var wb := xf.basis * _wbasis(k)

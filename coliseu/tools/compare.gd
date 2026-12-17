@@ -33,6 +33,8 @@ func _ready() -> void:
 			var c := KayCharacter.new()
 			add_child(c)
 			c.position = Vector3(-(anims.size() - 1) * 0.7 + i * 1.4, 0, 0)
+			if OS.get_cmdline_user_args().has("--variants"):
+				c.variant = 1000 + i * 7919
 			c.build(kinds[i] if i < kinds.size() else "cavaleiro")
 			c.set_weapon(Weapons.get_weapon(1 if String(anims[i]).begins_with("2H") or String(anims[i]).contains("two_handed") else 0))
 			var a: String = anims[i]

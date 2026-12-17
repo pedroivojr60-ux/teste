@@ -40,6 +40,7 @@ func _ready() -> void:
 	team = 1
 	model = KayCharacter.new()
 	add_child(model)
+	model.variant = randi() % 100000 + 1
 	model.build(kind)
 	trail = WeaponTrail.new()
 	trail.color = Color(1.0, 0.55, 0.45) if kind.contains("sangue") or kind == "carrasco" else Color(0.9, 0.9, 1.0)

@@ -55,6 +55,7 @@ var ap: AnimationPlayer
 var hand: BoneAttachment3D
 var weapon_node: Node3D
 var two_handed := false
+var variant := 0   # variação de pele/cabelo/roupa (0 = a roupa padrão do tipo)
 var weapon_tip := 1.2
 var meshes: Array[MeshInstance3D] = []
 
@@ -143,7 +144,7 @@ func _build_g6() -> void:
 	if BlockyBody.has(kind):
 		# corpo de blocos (estilo BattleBit) no mesmo esqueleto animado
 		parts = {}
-		for mb in BlockyBody.build(skeleton, kind):
+		for mb in BlockyBody.build(skeleton, kind, variant):
 			mb.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
 			meshes.append(mb)
 	for mi in model.find_children("*", "MeshInstance3D", true, false):
@@ -298,6 +299,8 @@ func _play(anim: String, blend := -1.0, speed := 1.0, restart := false) -> void:
 
 ## Toca uma animação curta por cima do estado atual (ex.: defesa atingida).
 func flash(anim: String, duration: float) -> void:
+	if anim == "Block_Hit" and G6_KINDS.has(kind):
+		anim = _m("BlockHit")
 	if not ap.has_animation(anim):
 		return
 	_flash_anim = anim
@@ -366,7 +369,7 @@ func animate(f: Fighter, delta: float) -> void:
 			_last_attack = f.attack
 		Fighter.State.STAGGER:
 			if st != _last_state:
-				var a := "Hit_A" if randf() < 0.5 else "Hit_B"
+				var a := _m("Hit") if G6_KINDS.has(kind) else ("Hit_A" if randf() < 0.5 else "Hit_B")
 				_play(a, 0.05, ap.get_animation(a).length / maxf(f.state_duration, 0.1), true)
 		Fighter.State.IDLE:
 			if f.blocking:

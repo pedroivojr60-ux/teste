@@ -72,7 +72,7 @@ func _ready() -> void:
 			cam.look_at(Vector3(0, 0, 0.2))
 		await get_tree().create_timer(0.15).timeout
 		await RenderingServer.frame_post_draw
-		get_viewport().get_texture().get_image().save_png(out_dir.path_join("%s_%s.png" % [a, view]))
+		get_viewport().get_texture().get_image().save_png(out_dir.path_join("%s_%s.png" % [a.replace("/", "_"), view]))
 		for c in chars:
 			c.queue_free()
 		await get_tree().process_frame
