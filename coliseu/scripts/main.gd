@@ -1,6 +1,8 @@
 extends Node3D
 ## Fluxo do jogo: menu, ondas de inimigos, pontuação, pausa e derrota.
 
+const ENEMY_KINDS := ["cavaleiro_negro", "cavaleiro_sangue", "mercenario", "carrasco", "gladiador",
+	"bandido", "barbaro", "cavaleiro_negro"]
 const BOT_NAMES := ["Malrik", "Vorn", "Aldric", "Grimwald", "Hrothgar", "Cedric", "Mordren", "Baldric",
 	"Osric", "Valen", "Ragnor", "Thane", "Ulric", "Wulfric", "Edric", "Corvin", "Sir Morgath", "Lorde Vex"]
 
@@ -136,16 +138,29 @@ func _wave_size(w: int) -> int:
 func _spawn_bot(index: int, skill: float, demo: bool) -> void:
 	var b := Bot.new()
 	var hp := 70.0 + wave * 6.0
-	b.setup(randi() % Weapons.count(), clampf(skill, 0.05, 0.95), CharacterModel.random_outfit(),
+	b.setup(randi() % Weapons.count(), clampf(skill, 0.05, 0.95), ENEMY_KINDS[randi() % ENEMY_KINDS.size()],
 		BOT_NAMES[randi() % BOT_NAMES.size()], hp)
 	world.add_child(b)
 	if demo:
 		b.team = 1 + index    # bots do menu lutam entre si
 		b.global_position = Vector3(-1.5 + index * 3.0, 0.2, 0)
 	else:
-		b.global_position = arena.gate_spawn(randi() % 4 if index > 0 else wave % 4)
+		var gate := randi() % 4 if index > 0 else wave % 4
+		var slot := 0
+		while slot < 9 and _occupied(arena.gate_spawn(gate, slot)):
+			slot += 1
+		b.global_position = arena.gate_spawn(gate, slot)
+		b.look_at(Vector3(0, b.global_position.y, 0), Vector3.UP)
+		b.rise()
 	b.died.connect(_on_bot_died)
 	bots.append(b)
+
+
+func _occupied(pos: Vector3) -> bool:
+	for o in bots:
+		if is_instance_valid(o) and o.global_position.distance_to(pos) < 1.1:
+			return true
+	return false
 
 
 func _alive_bots() -> Array[Bot]:

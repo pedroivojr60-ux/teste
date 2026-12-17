@@ -1,0 +1,3 @@
+Modular RPG Characters — por System G6 (Qoma), licença CC0.
+https://opengameart.org/content/modular-rpg-characters
+Convertido de .blend para .glb (materiais refeitos, roupas ligadas ao esqueleto).

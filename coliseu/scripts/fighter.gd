@@ -322,11 +322,13 @@ func receive_hit(attacker: Fighter, dmg: float, atk: int) -> String:
 			Game.play_sfx("parry", impact)
 			Game.burst(impact - push * 0.5, Color(1.0, 0.7, 0.25), 18, 4.5, 6.0)
 			hit_blocked.emit(self, attacker, true)
+			_on_block_event(true)
 			return "parry"
 		_spend(dmg * 0.5 * float(attacker.weapon.get("block_drain", 1.0)))
 		Game.play_sfx("clang", impact)
 		Game.burst(impact - push * 0.5, Color(1.0, 0.65, 0.25), 10, 3.5, 5.0)
 		hit_blocked.emit(self, attacker, false)
+		_on_block_event(false)
 		velocity += push * 1.5
 		if stamina > 0.0:
 			return "block"
@@ -346,6 +348,7 @@ func receive_hit(attacker: Fighter, dmg: float, atk: int) -> String:
 func _take_damage(amount: float, attacker: Fighter) -> void:
 	health -= amount
 	got_hit.emit(self, attacker, amount)
+	_on_hurt(amount)
 	if health <= 0.0:
 		health = 0.0
 		_die(attacker)
@@ -385,6 +388,21 @@ func _update_movement(delta: float) -> void:
 		velocity.y = JUMP_SPEED
 		_spend(8.0)
 	move_and_slide()
+	# Ninguém fica em pé na cabeça de ninguém: escorrega para o lado.
+	if is_on_floor() and global_position.y > 0.6:
+		for i in get_slide_collision_count():
+			var other := get_slide_collision(i).get_collider()
+			if other is Fighter:
+				var away: Vector3 = global_position - (other as Fighter).global_position
+				away.y = 0.0
+				if away.length() < 0.05:
+					away = Vector3(randf() - 0.5, 0, randf() - 0.5)
+				global_position += away.normalized() * 0.08
+				velocity.y = -2.0
+				break
+	if global_position.y > 12.0 or global_position.y < -5.0:
+		global_position = Vector3(global_position.x * 0.8, 0.1, global_position.z * 0.8)
+		velocity = Vector3.ZERO
 
 
 # ---------------------------------------------------------------- Pose da arma
@@ -468,4 +486,12 @@ func _on_weapon_changed() -> void:
 
 
 func _on_died() -> void:
+	pass
+
+
+func _on_block_event(_parried: bool) -> void:
+	pass
+
+
+func _on_hurt(_amount: float) -> void:
 	pass

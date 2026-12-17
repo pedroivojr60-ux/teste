@@ -5,8 +5,10 @@ extends Fighter
 
 var skill := 0.4
 var aggressive := false
-var model: CharacterModel
-var outfit: CharacterModel.Outfit
+var model: KayCharacter
+var kind := "cavaleiro_negro"
+var trail: WeaponTrail
+var spawn_lock := 0.0
 
 var think_timer := 1.0
 var strafe_dir := 1.0
@@ -24,10 +26,10 @@ var bar_fill: MeshInstance3D
 var name_label: Label3D
 
 
-func setup(p_weapon: int, p_skill: float, p_outfit: CharacterModel.Outfit, p_name: String, p_health: float) -> void:
+func setup(p_weapon: int, p_skill: float, p_kind: String, p_name: String, p_health: float) -> void:
 	weapon_index = p_weapon
 	skill = p_skill
-	outfit = p_outfit
+	kind = p_kind
 	display_name = p_name
 	max_health = p_health
 	health = p_health
@@ -36,36 +38,38 @@ func setup(p_weapon: int, p_skill: float, p_outfit: CharacterModel.Outfit, p_nam
 
 func _ready() -> void:
 	team = 1
-	model = CharacterModel.new()
+	model = KayCharacter.new()
 	add_child(model)
-	model.build(outfit)
+	model.build(kind)
+	trail = WeaponTrail.new()
+	trail.color = Color(1.0, 0.55, 0.45) if kind.contains("sangue") or kind == "carrasco" else Color(0.9, 0.9, 1.0)
+	add_child(trail)
 	_build_bar()
 	super._ready()
-	model.hand.transform = idle_pose()
 	think_timer = randf_range(0.8, 1.6)
 	strafe_dir = 1.0 if randf() < 0.5 else -1.0
 
 
 func _on_weapon_changed() -> void:
 	if model:
-		model.set_weapon(String(weapon["id"]))
+		model.set_weapon(weapon)
 
 
 func _build_bar() -> void:
 	bar_root = Node3D.new()
-	bar_root.position = Vector3(0, 2.25, 0)
+	bar_root.position = Vector3(0, 2.15, 0)
 	add_child(bar_root)
 	var bg := MeshInstance3D.new()
 	var q := QuadMesh.new()
-	q.size = Vector2(0.8, 0.09)
+	q.size = Vector2(0.8, 0.07)
 	bg.mesh = q
 	bg.material_override = _unshaded(Color(0.05, 0.05, 0.05, 0.8))
 	bar_root.add_child(bg)
 	bar_fill = MeshInstance3D.new()
 	var q2 := QuadMesh.new()
-	q2.size = Vector2(0.76, 0.06)
+	q2.size = Vector2(0.76, 0.04)
 	bar_fill.mesh = q2
-	bar_fill.material_override = _unshaded(Color(0.85, 0.12, 0.1))
+	bar_fill.material_override = _unshaded(Color(0.7, 0.06, 0.05))
 	bar_fill.position = Vector3(0, 0, 0.002)
 	bar_root.add_child(bar_fill)
 	name_label = Label3D.new()
@@ -89,8 +93,20 @@ func _unshaded(c: Color) -> StandardMaterial3D:
 # ---------------------------------------------------------------- IA
 
 func _physics_process(delta: float) -> void:
+	if spawn_lock > 0.0:
+		spawn_lock -= delta
+		wish = Vector3.ZERO
+		_update_visuals(delta)
+		return
 	_think(delta)
 	super._physics_process(delta)
+
+
+## Entrada em cena: esqueletos brotam do chão.
+func rise(duration := 1.6) -> void:
+	spawn_lock = duration
+	model.spawn_rise(duration)
+	Game.burst(global_position + Vector3(0, 0.2, 0), Color(0.25, 0.2, 0.17), 24, 3.0)
 
 
 func _think(delta: float) -> void:
@@ -98,6 +114,7 @@ func _think(delta: float) -> void:
 	if is_dead():
 		return
 	var target := _current_target()
+	model.set_cheering(target != null and target.is_dead())
 	if target == null or target.is_dead():
 		set_block(false)
 		return
@@ -225,16 +242,33 @@ func _wants_sprint() -> bool:
 
 func _update_visuals(delta: float) -> void:
 	model.animate(self, delta)
+	var pts: Array = model.blade_points()
+	if pts.size() == 2:
+		trail.feed(pts[0], pts[1], state == State.RELEASE and attack != Atk.KICK, delta)
 	var cam := get_viewport().get_camera_3d()
-	if cam and bar_root.visible:
+	if cam and not is_dead():
 		var cp := cam.global_position
-		bar_root.look_at(Vector3(cp.x, bar_root.global_position.y, cp.z), Vector3.UP, true)
+		var d := cp.distance_to(global_position)
+		bar_root.visible = d < 16.0 or health < max_health
+		if cp.distance_to(bar_root.global_position) > 0.1:
+			bar_root.look_at(Vector3(cp.x, bar_root.global_position.y, cp.z), Vector3.UP, true)
 	var ratio := clampf(health / max_health, 0.0, 1.0)
 	bar_fill.scale.x = maxf(ratio, 0.001)
 	bar_fill.position.x = -0.38 * (1.0 - ratio)
 
 
+func _on_block_event(_parried: bool) -> void:
+	model.flash("Block_Hit", 0.35)
+
+
+func _on_hurt(_amount: float) -> void:
+	model.hit_flash()
+
+
 func _on_died() -> void:
 	bar_root.visible = false
-	model.fall()
-	get_tree().create_timer(6.0).timeout.connect(queue_free)
+	# o corpo afunda no chão depois de um tempo
+	var tw := create_tween()
+	tw.tween_interval(5.0)
+	tw.tween_property(model, "position:y", -1.2, 2.0)
+	tw.tween_callback(queue_free)

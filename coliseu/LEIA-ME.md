@@ -7,7 +7,7 @@ Visual dark fantasy low-poly com texturas pixeladas geradas por shader: leve e s
 
 ## Como abrir e jogar
 
-1. Baixe o **Godot 4.3 ou mais novo** (versão padrão, não a .NET): https://godotengine.org/download
+1. Baixe o **Godot 4.6 ou mais novo** (versão padrão, não a .NET): https://godotengine.org/download
 2. Abra o Godot, clique em **Importar** e escolha o arquivo `coliseu/project.godot`.
 3. Aperte **F5** (ou o botão ▶ no canto superior direito) para jogar.
 
@@ -54,3 +54,11 @@ coliseu/
 ```
 
 Mais detalhes do design em [GDD.md](GDD.md).
+
+## Créditos dos modelos
+
+- **Personagens:** *Modular RPG Characters*, de System G6 (Qoma), licença CC0, via opengameart.org.
+  Foram convertidos para `.glb` com o script `tools/blender`. Veja `assets/g6/LEIA-ME.txt`.
+- **Animações:** baseadas nos pacotes *KayKit Character Pack: Adventurers* e *Skeletons*, de Kay Lousberg
+  (kaylousberg.com), licença CC0. Foram transferidas para o esqueleto humano com `tools/retarget.gd`.
+- **Coliseu, armas e manoplas:** modelados por código no Blender (`tools/blender/coliseu.py` e `tools/blender/weapons.py`).

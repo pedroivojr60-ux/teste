@@ -7,7 +7,14 @@ var camera: Camera3D
 var viewmodel: Node3D
 var hand: Node3D
 var weapon_node: Node3D
-var model: CharacterModel
+var model: KayCharacter
+var trail: WeaponTrail
+var fp_tip := 1.0
+var gauntlets: Array[Node3D] = []
+var forearms: Array[Node3D] = []
+## Cotovelos (espaço do corpo, como a pose da mão): o antebraço sempre aponta para eles.
+const ELBOWS := [Vector3(0.4, 0.9, 0.02), Vector3(-0.14, 0.86, 0.06)]
+const WRIST := Vector3(0, -0.012, 0.055)
 var pitch := 0.0
 var shake := 0.0
 var bob_time := 0.0
@@ -33,21 +40,16 @@ func _ready() -> void:
 	camera.cull_mask &= ~2   # não vê o próprio corpo (camada 2)
 
 	# corpo do jogador: só aparece em outras câmeras e na sombra
-	model = CharacterModel.new()
+	model = KayCharacter.new()
 	add_child(model)
-	var o := CharacterModel.Outfit.new()
-	o.tabard = Color(0.66, 0.62, 0.55)
-	o.cross = Color(0.55, 0.05, 0.05)
-	o.helmet = 0
-	o.cape_color = Color(0.3, 0.03, 0.04)
-	model.build(o)
+	model.build("cavaleiro")
 
 	# luz quente suave que acompanha o jogador, para ler os inimigos no escuro
 	var lantern := OmniLight3D.new()
 	lantern.light_color = Color(1.0, 0.72, 0.45)
 	lantern.omni_range = 8.0
 	lantern.omni_attenuation = 1.6
-	lantern.light_energy = 0.45
+	lantern.light_energy = 0.0   # (à noite dá para acender)
 	lantern.position = Vector3(0.3, 0.1, 0.3)
 	head.add_child(lantern)
 
@@ -56,13 +58,23 @@ func _ready() -> void:
 	camera.add_child(viewmodel)
 	hand = Node3D.new()
 	viewmodel.add_child(hand)
-	# luvas
-	hand.add_child(Game.box(Vector3(0.09, 0.1, 0.11), Color(0.3, 0.2, 0.13), Vector3(0, 0.0, 0)))
-	hand.add_child(Game.box(Vector3(0.09, 0.1, 0.11), Color(0.3, 0.2, 0.13), Vector3(0, -0.13, 0)))
+	# manoplas de aço (modeladas no Blender) fechadas no cabo
+	var gauntlet: PackedScene = load("res://assets/armas/manopla.glb")
+	for k in 2:
+		var g: Node3D = gauntlet.instantiate()
+		g.position = Vector3(0, -0.02 - k * 0.15, 0)
+		if k == 1:
+			g.scale = Vector3(-1, 1, 1)   # mão esquerda (espelhada)
+		hand.add_child(g)
+		gauntlets.append(g)
+		var f: Node3D = load("res://assets/armas/antebraco.glb").instantiate()
+		viewmodel.add_child(f)
+		forearms.append(f)
+	trail = WeaponTrail.new()
+	add_child(trail)
 	super._ready()
 	hand.transform = idle_pose()
-	model.hand.transform = idle_pose()
-	Game.set_layers(model, 2)
+	model.set_layers(2)
 	Game.set_layers(viewmodel, 4)
 
 
@@ -71,12 +83,17 @@ func _on_weapon_changed() -> void:
 		return
 	if weapon_node:
 		weapon_node.queue_free()
-	weapon_node = Weapons.build_mesh(String(weapon["id"]))
+	weapon_node = Weapons.build_mesh(String(weapon["id"]), true)
 	hand.add_child(weapon_node)
+	# tamanho na primeira pessoa proporcional ao alcance da arma
+	var tip := Weapons.tip_length(weapon_node)
+	var s := (float(weapon["reach"]) * 0.56) / tip
+	weapon_node.scale = Vector3.ONE * s
+	fp_tip = tip * s
 	Game.set_layers(weapon_node, 4)
 	if model:
-		model.set_weapon(String(weapon["id"]))
-		Game.set_layers(model, 2)
+		model.set_weapon(weapon)
+		model.set_layers(2)
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -139,10 +156,16 @@ func _wants_jump() -> bool:
 func _update_visuals(delta: float) -> void:
 	model.animate(self, delta)
 	if is_dead():
+		trail.feed(Vector3.ZERO, Vector3.ZERO, false, delta)
 		return
+	if weapon_node:
+		var t := weapon_node.global_transform
+		trail.feed(t * Vector3(0, fp_tip * 0.45 / weapon_node.scale.x, 0), t * Vector3(0, fp_tip / weapon_node.scale.x, 0),
+			state == State.RELEASE and attack != Atk.KICK, delta)
 	var target := weapon_pose()
 	var rate := 40.0 if state == State.RELEASE else 18.0
 	hand.transform = hand.transform.interpolate_with(target, minf(1.0, rate * delta))
+	_update_forearms()
 
 	# balanço ao andar
 	var flat := Vector2(velocity.x, velocity.z).length()
@@ -157,6 +180,28 @@ func _update_visuals(delta: float) -> void:
 	camera.v_offset = randf_range(-1.0, 1.0) * shake * 0.08
 
 
+func _update_forearms() -> void:
+	for k in forearms.size():
+		var f := forearms[k]
+		var wrist := viewmodel.global_transform.affine_inverse() * (gauntlets[k].global_transform * WRIST)
+		# o cotovelo acompanha um pouco a mão (braço não é de pau)
+		var hp := hand.transform.origin
+		var elbow: Vector3 = ELBOWS[k] + Vector3(hp.x - 0.28, hp.y - 1.1, 0.0) * 0.45
+		var dir := elbow - wrist
+		if dir.length() < 0.01:
+			continue
+		var up := Vector3.UP if absf(dir.normalized().y) < 0.95 else Vector3.FORWARD
+		f.transform = Transform3D(Basis.looking_at(dir, up), wrist)
+
+
+func _on_block_event(_parried: bool) -> void:
+	model.flash("Block_Hit", 0.35)
+
+
+func _on_hurt(_amount: float) -> void:
+	model.hit_flash()
+
+
 func add_shake(amount: float) -> void:
 	shake = minf(1.0, shake + amount)
 
@@ -164,7 +209,6 @@ func add_shake(amount: float) -> void:
 func _on_died() -> void:
 	input_enabled = false
 	viewmodel.visible = false
-	model.fall()
 	var tw := create_tween()
 	tw.set_parallel(true)
 	tw.tween_property(head, "position:y", 0.35, 0.8).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)

@@ -67,8 +67,8 @@ func _ready() -> void:
 	p.visible = true
 	await _wait(0.2)
 	await _shot("06_luta_terceira_pessoa")
-	cam.global_position = Vector3(0, 18, 26)
-	cam.look_at(Vector3(0, 2, -4))
+	cam.global_position = Vector3(6, 15, -27)
+	cam.look_at(Vector3(0, 3, 6))
 	await _wait(0.2)
 	await _shot("07_coliseu_visao_geral")
 	get_tree().quit()

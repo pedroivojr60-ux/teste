@@ -16,37 +16,37 @@ const GOLD := Color(0.85, 0.66, 0.24)
 
 const LIST := [
 	{
-		"id": "espada_longa", "name": "Espada Longa",
+		"id": "espada_longa", "scene": "res://assets/armas/espada_longa.glb", "name": "Espada Longa", "two_handed": false,
 		"desc": "Equilibrada e rápida. Boa em tudo.",
 		"windup": 0.40, "release": 0.22, "recovery": 0.36,
 		"dmg": [40.0, 50.0, 40.0], "reach": 2.0, "stamina": 12.0, "block_drain": 1.0,
 	},
 	{
-		"id": "montante", "name": "Montante",
+		"id": "montante", "scene": "res://assets/armas/montante.glb", "name": "Montante", "two_handed": true,
 		"desc": "Espada enorme de duas mãos. Alcance longo.",
 		"windup": 0.50, "release": 0.26, "recovery": 0.46,
 		"dmg": [52.0, 62.0, 48.0], "reach": 2.55, "stamina": 16.0, "block_drain": 1.2,
 	},
 	{
-		"id": "machado_guerra", "name": "Machado de Guerra",
+		"id": "machado_guerra", "scene": "res://assets/armas/machado_guerra.glb", "name": "Machado de Guerra", "two_handed": true,
 		"desc": "Lento e brutal. Cortes devastadores.",
 		"windup": 0.56, "release": 0.26, "recovery": 0.5,
 		"dmg": [62.0, 78.0, 28.0], "reach": 2.15, "stamina": 18.0, "block_drain": 1.4,
 	},
 	{
-		"id": "machadinha", "name": "Machadinha",
+		"id": "machadinha", "scene": "res://assets/armas/machadinha.glb", "name": "Machadinha", "two_handed": false,
 		"desc": "Curta e muito rápida. Pressão constante.",
 		"windup": 0.28, "release": 0.18, "recovery": 0.28,
 		"dmg": [30.0, 38.0, 22.0], "reach": 1.5, "stamina": 9.0, "block_drain": 0.9,
 	},
 	{
-		"id": "maca", "name": "Maça",
+		"id": "maca", "scene": "res://assets/armas/maca.glb", "name": "Maça", "two_handed": false,
 		"desc": "Esmaga defesas: drena muito vigor de quem bloqueia.",
 		"windup": 0.44, "release": 0.22, "recovery": 0.4,
 		"dmg": [45.0, 58.0, 26.0], "reach": 1.7, "stamina": 14.0, "block_drain": 2.0,
 	},
 	{
-		"id": "martelo", "name": "Martelo de Guerra",
+		"id": "martelo", "scene": "res://assets/armas/martelo.glb", "name": "Martelo de Guerra", "two_handed": true,
 		"desc": "Golpe por cima que quase derruba qualquer um.",
 		"windup": 0.6, "release": 0.26, "recovery": 0.52,
 		"dmg": [48.0, 90.0, 30.0], "reach": 2.2, "stamina": 19.0, "block_drain": 1.7,
@@ -64,9 +64,51 @@ static func get_weapon(index: int) -> Dictionary:
 
 ## Monta o modelo da arma. A empunhadura fica na origem e a arma
 ## aponta para +Y (lâmina/cabeça para cima).
-static func build_mesh(id: String) -> Node3D:
+static func find(id: String) -> Dictionary:
+	for w in LIST:
+		if w["id"] == id:
+			return w
+	return LIST[0]
+
+
+## Comprimento até a ponta (eixo +Y), medido no próprio modelo.
+static func tip_length(node: Node3D) -> float:
+	return maxf(_max_y(node, Transform3D.IDENTITY), 0.3)
+
+
+static func _max_y(n: Node, xf: Transform3D) -> float:
+	var best := 0.0
+	var t := xf
+	if n is Node3D and n != null:
+		t = xf * (n as Node3D).transform
+	if n is MeshInstance3D and (n as MeshInstance3D).mesh:
+		var b := t * (n as MeshInstance3D).mesh.get_aabb()
+		best = b.end.y
+	for c in n.get_children():
+		best = maxf(best, _max_y(c, t))
+	return best
+
+
+## Monta a arma a partir do modelo 3D (feito no Blender, em metros, com o
+## cabo na origem e a lâmina para +Y).
+static func build_mesh(id: String, _first_person := false) -> Node3D:
+	var w := find(id)
+	if w.has("scene"):
+		var inst := (load(String(w["scene"])) as PackedScene).instantiate() as Node3D
+		var holder := Node3D.new()
+		holder.name = "Weapon"
+		holder.add_child(inst)
+		return holder
+	var outer := Node3D.new()
+	outer.name = "Weapon"
+	var root := _build_procedural(id)
+	root.scale = Vector3.ONE * 1.6
+	outer.add_child(root)
+	return outer
+
+
+static func _build_procedural(id: String) -> Node3D:
 	var root := Node3D.new()
-	root.name = "Weapon"
 	var g = Engine.get_main_loop().root.get_node("Game")
 	var blade_mat: Material = g.iron(0.5)
 	var dark: Material = g.iron(0.26)
