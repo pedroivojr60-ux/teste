@@ -14,7 +14,8 @@ var gauntlets: Array[Node3D] = []
 var forearms: Array[Node3D] = []
 ## Cotovelos (espaço do corpo, como a pose da mão): o antebraço sempre aponta para eles.
 const ELBOWS := [Vector3(0.4, 0.9, 0.02), Vector3(-0.14, 0.86, 0.06)]
-const WRIST := Vector3(0, -0.012, 0.055)
+const WRIST := Vector3(0, -0.01, 0.045)
+const PLAYER_KIND := "cavaleiro"
 var pitch := 0.0
 var shake := 0.0
 var bob_time := 0.0
@@ -42,7 +43,7 @@ func _ready() -> void:
 	# corpo do jogador: só aparece em outras câmeras e na sombra
 	model = KayCharacter.new()
 	add_child(model)
-	model.build("cavaleiro")
+	model.build(PLAYER_KIND)
 
 	# luz quente suave que acompanha o jogador, para ler os inimigos no escuro
 	var lantern := OmniLight3D.new()
@@ -58,16 +59,15 @@ func _ready() -> void:
 	camera.add_child(viewmodel)
 	hand = Node3D.new()
 	viewmodel.add_child(hand)
-	# manoplas de aço (modeladas no Blender) fechadas no cabo
-	var gauntlet: PackedScene = load("res://assets/armas/manopla.glb")
+	# mãos e antebraços de blocos, com a mesma roupa do corpo do jogador
 	for k in 2:
-		var g: Node3D = gauntlet.instantiate()
+		var g := Node3D.new()
 		g.position = Vector3(0, -0.02 - k * 0.15, 0)
-		if k == 1:
-			g.scale = Vector3(-1, 1, 1)   # mão esquerda (espelhada)
+		g.add_child(BlockyBody.fp_hand(PLAYER_KIND))
 		hand.add_child(g)
 		gauntlets.append(g)
-		var f: Node3D = load("res://assets/armas/antebraco.glb").instantiate()
+		var f := Node3D.new()
+		f.add_child(BlockyBody.fp_forearm(PLAYER_KIND))
 		viewmodel.add_child(f)
 		forearms.append(f)
 	trail = WeaponTrail.new()

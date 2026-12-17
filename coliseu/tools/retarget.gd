@@ -216,6 +216,14 @@ func _run() -> void:
 			var hips_pos := dsk.get_bone_global_pose(dsk.find_bone("pelvis")).origin
 			_raise_hips(dsk, g, parents, hips_pos, hip_rest_y)
 			hips_pos = _raised(hips_pos, hip_rest_y)
+			# cabeça olhando para a frente (o G6 vira a cabeça de lado na guarda)
+			var hb := dsk.find_bone("head")
+			var old_head: Quaternion = g[hb]
+			g[hb] = (g[dsk.find_bone("torso")] as Quaternion) * dsk.get_bone_rest(hb).basis.get_rotation_quaternion()
+			var dq: Quaternion = (g[hb] as Quaternion) * old_head.inverse()
+			for i in n_bones:
+				if parents[i] == hb:
+					g[i] = dq * (g[i] as Quaternion)
 			for i in n_bones:
 				var parent: int = parents[i]
 				var parent_rot: Quaternion = Quaternion.IDENTITY if parent < 0 else g[parent]

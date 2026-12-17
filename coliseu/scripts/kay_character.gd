@@ -135,7 +135,15 @@ func _build_g6() -> void:
 				_g6_lib.get_animation(a).loop_mode = Animation.LOOP_LINEAR
 	ap.add_animation_library("", _g6_lib)
 	var parts: Dictionary = G6_KINDS[kind]["parts"]
+	if BlockyBody.has(kind):
+		# corpo de blocos (estilo BattleBit) no mesmo esqueleto animado
+		parts = {}
+		for mb in BlockyBody.build(skeleton, kind):
+			mb.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+			meshes.append(mb)
 	for mi in model.find_children("*", "MeshInstance3D", true, false):
+		if mi in meshes:
+			continue
 		var part := String(mi.name).trim_prefix("human_male_")
 		mi.visible = parts.has(part)
 		if not mi.visible:
@@ -208,7 +216,7 @@ func set_weapon(w: Dictionary) -> void:
 	weapon_node = Weapons.build_mesh(String(w["id"]), false)
 	if hand.has_node("Slot"):
 		hand.get_node("Slot").add_child(weapon_node)
-		weapon_node.scale *= 1.0 / G6_SCALE
+		weapon_node.scale *= 1.3 / G6_SCALE   # armas mais robustas, como os corpos de blocos
 	else:
 		hand.add_child(weapon_node)
 	two_handed = bool(w.get("two_handed", false))
@@ -292,7 +300,7 @@ func set_cheering(on: bool) -> void:
 
 func animate(f: Fighter, delta: float) -> void:
 	_hit_flash = maxf(0.0, _hit_flash - delta * 5.0)
-	_hit_overlay.albedo_color.a = _hit_flash * 0.32
+	_hit_overlay.albedo_color.a = _hit_flash * 0.22
 
 	if _spawn_time > 0.0:
 		_spawn_time -= delta
