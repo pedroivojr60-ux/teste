@@ -63,6 +63,7 @@
     background: var(--ok); margin-right: 5px; vertical-align: 1px; }
   header nav { display: flex; gap: 6px; flex-wrap: wrap; }
   header .gasto { margin-left: auto; color: var(--suave); font-size: 13px; white-space: nowrap; }
+  #perguntar.importante { color: var(--ok, #16a34a); }
   #simulacao.ligada { color: var(--aviso); border-color: color-mix(in srgb, var(--aviso) 45%, var(--borda)); }
   #simulacao.desligada { color: var(--erro); border-color: color-mix(in srgb, var(--erro) 45%, var(--borda)); }
   #abrir-voz.ligada { color: var(--destaque); border-color: color-mix(in srgb, var(--destaque) 55%, var(--borda)); }
@@ -191,6 +192,7 @@
     <button id="abrir-memoria" type="button">🧠 Memória</button>
     <button id="abrir-registro" type="button">📋 Registro</button>
     <button id="abrir-voz" type="button" title="Falar com a Lid e ouvir as respostas">🔊 Voz</button>
+    <button id="perguntar" type="button" title="Quando a Lid pergunta antes de agir">🛡️ Perguntar…</button>
     <button id="simulacao" type="button" title="No modo simulação, a Lid só diz o que faria nos seus arquivos">🧪 Simulação…</button>
   </nav>
   <span class="gasto" id="gasto">Gasto desta conversa: US$ 0,0000</span>
@@ -925,13 +927,38 @@
   }
   botaoSimulacao.addEventListener("click", async () => {
     const ligar = botaoSimulacao.className !== "ligada";
-    if (!ligar && !confirm("Desligar o modo simulação? A Lid vai poder criar, mover e mandar arquivos para a quarentena de verdade (sempre perguntando antes).")) return;
+    if (!ligar && !confirm("Desligar o modo simulação? A Lid vai poder criar, mover e mandar arquivos para a quarentena de verdade (só pergunta antes do que é importante, como apagar; mude no botão 🛡️).")) return;
     try {
       const r = await fetch("/api/simulacao", { method: "POST", headers: cabecalho(), body: JSON.stringify({ ligada: ligar }) });
       if (!r.ok) throw new Error();
       mostrarSimulacao((await r.json()).ligada);
     } catch (e) { mostrarErro(SEM_SERVIDOR); }
   });
+  // ---------- quando a Lid pergunta antes de agir ----------
+  const botaoPerguntar = document.getElementById("perguntar");
+  function mostrarPerguntar(modo) {
+    botaoPerguntar.dataset.modo = modo;
+    botaoPerguntar.className = modo;
+    botaoPerguntar.textContent = modo === "importante" ? "🛡️ Pergunta: só o importante" : "🛡️ Pergunta: sempre";
+    botaoPerguntar.title = modo === "importante"
+      ? "A Lid faz as tarefas direto e só pergunta antes de apagar (ou se leu a internet nesta resposta). Clique para ela perguntar sempre."
+      : "A Lid pergunta antes de cada ação. Clique para ela só perguntar o que é importante.";
+  }
+  async function lerPerguntar() {
+    try {
+      const r = await fetch("/api/perguntar", { headers: cabecalho() });
+      if (r.ok) mostrarPerguntar((await r.json()).modo);
+    } catch (e) {}
+  }
+  botaoPerguntar.addEventListener("click", async () => {
+    const modo = botaoPerguntar.dataset.modo === "importante" ? "sempre" : "importante";
+    try {
+      const r = await fetch("/api/perguntar", { method: "POST", headers: cabecalho(), body: JSON.stringify({ modo }) });
+      if (!r.ok) throw new Error();
+      mostrarPerguntar((await r.json()).modo);
+    } catch (e) { mostrarErro(SEM_SERVIDOR); }
+  });
+
   // ---------- lembretes e avisos (a Lid avisa sozinha na hora marcada) ----------
   let ultimoAviso = Date.now() / 1000;
   async function buscarAvisos() {
@@ -1004,6 +1031,7 @@
       try { sessionStorage.setItem("lid-sessao", token); } catch (e) {}
       telaSenha.hidden = true;
       lerSimulacao();
+      lerPerguntar();
       entrada.focus();
     } catch (e) {
       avisoSenha.textContent = SEM_SERVIDOR;
@@ -1014,7 +1042,7 @@
     if (token) {
       try {
         const r = await fetch("/api/simulacao", { headers: cabecalho() });
-        if (r.ok) { mostrarSimulacao((await r.json()).ligada); return; }
+        if (r.ok) { mostrarSimulacao((await r.json()).ligada); lerPerguntar(); return; }
       } catch (e) { mostrarErro(SEM_SERVIDOR); return; }
     }
     pedirSenha();

@@ -7,6 +7,7 @@
     uv run python -m lid apagar-senha  apaga a senha da Lid (para criar outra na página)
     uv run python -m lid whatsapp      liga a Lid ao WhatsApp (número de teste da Meta)
     uv run python -m lid desligar-whatsapp  tira os segredos do WhatsApp do cofre
+    uv run python -m lid atalho        cria o ícone da Lid e a tecla Ctrl+Alt+L para abrir
 """
 import getpass
 import sys
@@ -76,7 +77,12 @@ def cmd_desligar_whatsapp() -> int:
     return whatsapp.desligar()
 
 
-COMANDOS = {"whatsapp": cmd_whatsapp, "desligar-whatsapp": cmd_desligar_whatsapp,
+def cmd_atalho() -> int:
+    from lid import atalho
+    return atalho.criar()
+
+
+COMANDOS = {"atalho": cmd_atalho, "whatsapp": cmd_whatsapp, "desligar-whatsapp": cmd_desligar_whatsapp,
             "chave": cmd_chave, "testar": cmd_testar, "servidor": cmd_servidor,
             "apagar-chave": cmd_apagar_chave, "apagar-senha": cmd_apagar_senha}
 

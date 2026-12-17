@@ -123,7 +123,8 @@ REGISTRO: list[Ferramenta] = [
         "O jeito da Lid de 'apagar': tira o arquivo ou pasta do lugar e guarda na quarentena, de onde dá "
         "para restaurar. A Lid nunca apaga de verdade. O Pedro confirma TODA vez, vendo o caminho e o tamanho.",
         _esquema({"caminho": _texto("Caminho do arquivo ou pasta.")}, ["caminho"]),
-        acoes.quarentena, acoes.frase_quarentena, validar=acoes.validar_quarentena, mexe_no_pc=True),
+        acoes.quarentena, acoes.frase_quarentena, validar=acoes.validar_quarentena, mexe_no_pc=True,
+        importante=True),
     Ferramenta(
         "ver_quarentena", Risco.VERDE,
         "Lista o que está na quarentena, com o código de cada item e de onde ele veio.",

@@ -4,7 +4,7 @@ from dataclasses import dataclass, field
 
 import anthropic
 
-from lid import cofre
+from lid import cofre, gate
 
 MODELO = "claude-sonnet-5-5"
 
@@ -140,6 +140,7 @@ def pensar_aos_poucos(mensagens: list[dict], sistema: str = "", esforco: str = "
     a Lid para no meio e devolve uma Resposta com parada=True.
     """
     parar = parar or (lambda: False)
+    gate.LEU_A_INTERNET.clear()                        # cada resposta começa sem ter lido a internet
     cliente = cliente or _cliente()
     conversa = list(mensagens)
     novas: list[dict] = []
@@ -171,6 +172,7 @@ def pensar_aos_poucos(mensagens: list[dict], sistema: str = "", esforco: str = "
         turno = {"role": "assistant", "content": para_historico(resposta.conteudo)}
         for bloco in final.content:                    # pesquisas na web: aparecem na conversa
             if bloco.type == "server_tool_use":
+                gate.LEU_A_INTERNET.set()              # daqui em diante, agir pede o "sim" do Pedro
                 pedido = bloco.input if isinstance(bloco.input, dict) else {}
                 if bloco.name == "web_search":
                     yield Acao(f"🌐 pesquisou: {pedido.get('query', '')}")

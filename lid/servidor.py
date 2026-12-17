@@ -81,6 +81,10 @@ class Simulacao(BaseModel):
     ligada: bool
 
 
+class Perguntar(BaseModel):
+    modo: str
+
+
 class Restaurar(BaseModel):
     id: str
 
@@ -295,6 +299,21 @@ def mudar_simulacao(pedido: Simulacao, x_token: str | None = Header(None)) -> di
     return {"ligada": gate.simulacao()}
 
 
+@app.get("/api/perguntar")
+def ver_perguntar(x_token: str | None = Header(None)) -> dict:
+    _checar(x_token)
+    return {"modo": gate.modo_perguntar()}
+
+
+@app.post("/api/perguntar")
+def mudar_perguntar(pedido: Perguntar, x_token: str | None = Header(None)) -> dict:
+    _checar(x_token)
+    if pedido.modo not in gate.MODOS_DE_PERGUNTAR:
+        raise HTTPException(400, "Modo inválido.")
+    gate.mudar_modo_perguntar(pedido.modo)
+    return {"modo": gate.modo_perguntar()}
+
+
 @app.get("/api/quarentena")
 def ver_quarentena(x_token: str | None = Header(None)) -> dict:
     _checar(x_token)
@@ -431,6 +450,26 @@ def _abrir_navegador(url: str) -> None:
     webbrowser.open(url)
 
 
+def _arquivo_endereco():
+    return memoria.PASTA_DADOS / "endereco.txt"
+
+
+def _salvar_endereco(url: str) -> None:
+    """Guarda o endereço da Lid aberta, para o atalho reabrir a página sem abrir outra Lid.
+    Fica só na pasta dados (que nunca vai para o GitHub); entrar continua pedindo a senha."""
+    arquivo = _arquivo_endereco()
+    arquivo.parent.mkdir(parents=True, exist_ok=True)
+    arquivo.write_text(url, encoding="utf-8")
+
+
+def _endereco_salvo() -> str | None:
+    try:
+        url = _arquivo_endereco().read_text(encoding="utf-8").strip()
+    except OSError:
+        return None
+    return url if url.startswith(f"http://{ENDERECO}:{PORTA}/") else None
+
+
 def iniciar(abrir_navegador: bool = True) -> int:
     try:
         cofre.ler()
@@ -438,10 +477,18 @@ def iniciar(abrir_navegador: bool = True) -> int:
         print(e)
         return 1
     if not _porta_livre():
-        print(f"A porta {PORTA} já está em uso. A Lid já pode estar aberta em outra janela:")
-        print("feche a outra janela preta e abra o iniciar.bat de novo.")
+        # a Lid já está aberta (ex.: apertou Ctrl+Alt+L de novo): só mostra a página dela
+        url = _endereco_salvo()
+        if url:
+            print("A Lid já estava aberta: abrindo a página dela.")
+            if abrir_navegador:
+                _abrir_navegador(url)
+            return 0
+        print(f"A porta {PORTA} já está em uso por outro programa. Feche a outra janela preta")
+        print("da Lid (se tiver) e abra o iniciar.bat de novo.")
         return 1
     url = f"http://{ENDERECO}:{PORTA}/?t={TOKEN}"
+    _salvar_endereco(url)
     from lid import whatsapp
     threading.Thread(target=whatsapp.ligar_se_configurado, daemon=True).start()
     lembretes.SAIDAS[:] = [lembretes.janelinha_do_windows, whatsapp.avisar_pedro]

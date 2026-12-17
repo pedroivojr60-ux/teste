@@ -113,3 +113,17 @@
 **Testado e funcionou (no computador da nuvem):** 168 testes automáticos (45 novos): scripts Python de verdade (saída, erro, tempo esgotado, Parar), lista de bloqueio (15 perigosos bloqueados, 6 normais passando), vermelho sempre perguntando, simulação, script dentro do controle total, lembretes (relógio, uma vez só, atraso, limite por hora, canal quebrado), avisos na página, pesquisa com pausa e custo, VoiceStudio aberto e fechado, WhatsApp com código comprido.
 
 **Ainda não testado:** PowerShell de verdade no Windows, a janelinha do Windows, o print do `ver_tela`, o VoiceStudio de verdade e a pesquisa com o Claude de verdade. Isso é o portão.
+
+## Só o importante + atalho Ctrl+Alt+L (dez/2026, aguardando o portão)
+**Pedido do Pedro:** "remover a questão de perguntar se pode fazer a ação para tarefas, só deixar se for algo muito importante" e "um botão para apertar e abrir a Lid".
+
+**Decisão:** o manual pede confirmação sempre para ações vermelhas; o Pedro, dono do PC, pediu o contrário para tarefas. Ficou assim:
+- Novo modo `perguntar` (botão 🛡️, guardado em `dados/estado.json`): **"importante"** (padrão) ou **"sempre"** (o jeito antigo).
+- No "importante", só pergunta o que tem `importante=True` (hoje: mandar para a quarentena; no futuro: enviar para outras pessoas, gastar dinheiro). O "sempre" nunca vale para o importante.
+- Proteção contra ordens escondidas: se a Lid usou pesquisa ou leitura de páginas na resposta (`gate.LEU_A_INTERNET`), qualquer ação que não seja só leitura volta a pedir o "sim" até o fim daquela resposta.
+- Continuam: bloqueios de pasta e da lista de scripts, simulação, Parar/Esc, registro, teto de gasto, instruções de segurança do controle total.
+- `lid atalho`: ícone (desenhado com o Pillow em `dados/lid.ico`) na Área de Trabalho (com Ctrl+Alt+L) e no menu Iniciar, janela minimizada. Se a Lid já estiver aberta, o `iniciar.bat` só reabre a página (endereço guardado em `dados/endereco.txt`) e a janela fecha sozinha; só fica pausada se der erro.
+
+**Testado e funcionou (no computador da nuvem):** 181 testes automáticos (13 novos): padrão "importante", tarefas sem pergunta, apagar perguntando sempre, bloqueios valendo, internet voltando a perguntar e zerando a cada resposta, modo "sempre", API do botão, reabrir a página, porta ocupada por outro programa, ícone, atalho chamando o PowerShell. No navegador de teste: o botão 🛡️ alternando e salvando.
+
+**Ainda não testado:** o atalho e a tecla Ctrl+Alt+L de verdade no Windows. Isso é o portão.

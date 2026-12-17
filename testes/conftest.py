@@ -13,8 +13,13 @@ def dados_temporarios(monkeypatch, tmp_path):
     monkeypatch.setattr(memoria, "PASTA_DADOS", pasta)
     monkeypatch.setattr(memoria, "ARQUIVO", pasta / "memoria.db")
     (pasta / "config.toml").write_text(f"pastas = ['{permitida}']\nlimite_diario_usd = 0.50\n", encoding="utf-8")
+    # os testes antigos conferem as perguntas uma a uma: usam o modo "pergunta sempre"
+    # (o modo "só o importante", padrão de verdade, tem testes próprios em test_autonomia.py)
+    (pasta / "estado.json").write_text('{"perguntar": "sempre"}', encoding="utf-8")
     gate.PARADO.clear()
+    gate.LEU_A_INTERNET.clear()
     # nos testes, o próprio convite já vale como sessão (como se a senha tivesse sido digitada)
     servidor.SESSOES.add(servidor.TOKEN)
     yield {"dados": pasta, "permitida": permitida}
     gate.PARADO.clear()
+    gate.LEU_A_INTERNET.clear()

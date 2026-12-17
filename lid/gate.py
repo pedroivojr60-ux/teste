@@ -1,8 +1,14 @@
 """Portão de risco (Apêndice B do manual). Toda ferramenta da Lid passa por aqui.
 
 V verde: só lê. Executa e registra.
-A amarelo: muda algo que dá para desfazer. Confirma na 1ª vez; depois pode virar "sempre".
-R vermelho: apaga, envia, gasta, sem volta. Confirma SEMPRE, com os valores reais.
+A amarelo: muda algo que dá para desfazer.
+R vermelho: muda muito ou mexe no PC inteiro (scripts, mouse e teclado, apagar).
+
+Quanto perguntar é escolha do Pedro (botão 🛡️ na página):
+- "importante" (padrão, pedido dele em dez/2026): a Lid só pergunta antes do que é muito importante
+  (apagar, e no futuro enviar para outras pessoas ou gastar dinheiro), e também quando leu a internet
+  na mesma resposta (uma página pode tentar dar ordens escondidas).
+- "sempre": amarelo pergunta na 1ª vez (pode virar "sempre"), vermelho pergunta toda vez.
 Quem confirma é a PESSOA (clique na tela), nunca o modelo.
 """
 import json
@@ -36,6 +42,8 @@ class Ferramenta:
     mexe_no_pc: bool = False
     # o "sim, sempre" vale para quê: por padrão, para a ferramenta toda; abrir_programa usa o nome do programa
     chave_sempre: Callable[..., str] | None = None
+    # muito importante: pergunta mesmo no modo "só o importante" (ex.: apagar)
+    importante: bool = False
 
 
 class Parado(Exception):
@@ -43,6 +51,8 @@ class Parado(Exception):
 
 
 PARADO = threading.Event()             # botão de parada: qualquer ponto do código checa
+# ligado quando a Lid leu a internet nesta resposta: aí ela volta a perguntar antes de agir
+LEU_A_INTERNET = threading.Event()
 
 
 def checar_parada() -> None:
@@ -88,20 +98,55 @@ def _estado():
     return memoria.PASTA_DADOS / "estado.json"
 
 
+def _ler_estado() -> dict:
+    try:
+        dados = json.loads(_estado().read_text(encoding="utf-8"))
+        return dados if isinstance(dados, dict) else {}
+    except (FileNotFoundError, json.JSONDecodeError):
+        return {}
+
+
+def _gravar_estado(**mudancas) -> None:
+    arquivo = _estado()
+    arquivo.parent.mkdir(parents=True, exist_ok=True)
+    arquivo.write_text(json.dumps({**_ler_estado(), **mudancas}), encoding="utf-8")
+
+
 def simulacao() -> bool:
     """Modo simulação: ações amarelas e vermelhas só dizem o que fariam. Começa LIGADO."""
-    try:
-        return bool(json.loads(_estado().read_text(encoding="utf-8")).get("simulacao", True))
-    except (FileNotFoundError, json.JSONDecodeError):
-        return True
+    return bool(_ler_estado().get("simulacao", True))
 
 
 def mudar_simulacao(ligada: bool) -> None:
-    arquivo = _estado()
-    arquivo.parent.mkdir(parents=True, exist_ok=True)
-    arquivo.write_text(json.dumps({"simulacao": ligada}), encoding="utf-8")
+    _gravar_estado(simulacao=ligada)
     registrar({"ferramenta": "-", "risco": "-", "acao": "Modo simulação " + ("ligado" if ligada else "desligado"),
                "resultado": "ok"})
+
+
+MODOS_DE_PERGUNTAR = ("importante", "sempre")
+
+
+def modo_perguntar() -> str:
+    modo = _ler_estado().get("perguntar", "importante")
+    return modo if modo in MODOS_DE_PERGUNTAR else "importante"
+
+
+def mudar_modo_perguntar(modo: str) -> None:
+    if modo not in MODOS_DE_PERGUNTAR:
+        raise ValueError(f"modo desconhecido: {modo}")
+    _gravar_estado(perguntar=modo)
+    registrar({"ferramenta": "-", "risco": "-", "resultado": "ok",
+               "acao": "Perguntar antes de agir: " + ("só o importante" if modo == "importante" else "sempre")})
+
+
+def precisa_perguntar(f: Ferramenta, chave: str, sempre: set[str]) -> bool:
+    if f.risco is Risco.VERDE:
+        return False
+    if f.importante or LEU_A_INTERNET.is_set():
+        return True
+    if modo_perguntar() == "importante":
+        return False
+    return f.risco is Risco.VERMELHO or chave not in sempre
 
 
 def gasto_hoje() -> float:
@@ -143,13 +188,12 @@ def rodar(f: Ferramenta, args: dict, confirmar: Confirmar, sempre: set[str], lim
                 "saida": f"SIMULAÇÃO (nada foi feito): eu faria isto → {texto}. "
                          "Para fazer de verdade, o Pedro desliga o modo simulação no topo da página."}
     chave = f.nome + (":" + f.chave_sempre(**args).lower() if f.chave_sempre else "")
-    precisa = f.risco is Risco.VERMELHO or (f.risco is Risco.AMARELO and chave not in sempre)
-    if precisa:
+    if precisa_perguntar(f, chave, sempre):
         resposta = confirmar(texto, f.risco)
         if resposta not in ("sim", "sempre"):
             registrar({"ferramenta": f.nome, "risco": f.risco.value, "acao": texto, "resultado": "recusado"})
             return {"ok": False, "motivo": "a pessoa não confirmou"}
-        if resposta == "sempre" and f.risco is Risco.AMARELO:
+        if resposta == "sempre" and f.risco is Risco.AMARELO and not f.importante:
             sempre.add(chave)
     try:
         saida = f.executar(**args)

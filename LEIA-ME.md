@@ -1,6 +1,6 @@
 # Lid · assistente pessoal do Pedro
 
-Fase atual: **6 · WhatsApp** (número de teste da Meta).
+Fase atual: **6 · WhatsApp** (número de teste da Meta), com a Lid mais autônoma.
 
 ## A senha da Lid 🔒
 Na primeira vez que abrir esta versão, a Lid pede para você **criar uma senha** (mínimo 3 letras).
@@ -13,6 +13,27 @@ só um "resumo embaralhado" dela, em `dados\senha.json`, no seu PC.
 Dê dois cliques em **`iniciar.bat`**, dentro de `C:\Lid`.
 Abre uma janela preta e, logo depois, o navegador com a conversa.
 **Para desligar a Lid, feche a janela preta.**
+
+### Botão para abrir: Ctrl+Alt+L ⌨️
+Rode **uma vez** no PowerShell, dentro de `C:\Lid`:
+```
+uv run python -m lid atalho
+```
+Ele cria o ícone roxo da **Lid** na Área de Trabalho e no menu Iniciar. Depois:
+- aperte **Ctrl+Alt+L** em qualquer lugar, ou dê dois cliques no ícone;
+- a janela preta abre **minimizada** (para desligar, feche ela pela barra de tarefas);
+- se a Lid **já estiver aberta**, só a página aparece de novo;
+- para fixar na barra de tarefas: no menu Iniciar, botão direito em **Lid** → **Fixar na barra de tarefas**.
+
+## Quando a Lid pergunta antes de agir 🛡️
+No topo da página, o botão **🛡️ Pergunta** tem dois jeitos:
+- **Só o importante** (padrão): ela faz as tarefas direto (criar, mover, abrir, scripts, mouse e teclado)
+  e só pede o seu "sim" antes de **apagar** (mandar para a quarentena). Ela também volta a perguntar
+  se **leu a internet** na mesma resposta, porque uma página pode tentar dar ordens escondidas.
+- **Sempre**: ela pergunta antes de cada ação, como era antes.
+
+Nos dois jeitos continuam valendo: os bloqueios (AppData, senhas, instalar, apagar por script, desligar o PC…),
+o **Parar ✋**/Esc, o **Registro** de tudo e o botão **🧪 Simulação**.
 
 Na página:
 - cada resposta mostra quanto custou, e o topo mostra o gasto da conversa;
@@ -296,6 +317,13 @@ Lid: Oi, Pedro! ...
 - [ ] "Qual a previsão do tempo para amanhã em [sua cidade]?": ela pesquisa e cita a fonte.
 - [ ] "Me lembra daqui a 2 minutos de beber água": aparecem a janelinha e o aviso na página.
 - [ ] "O que tem na minha tela?": ela descreve.
+
+## Portão do "só o importante" e do atalho
+- [ ] Rode `uv run python -m lid atalho` e aperte **Ctrl+Alt+L**: a Lid abre.
+- [ ] Aperte **Ctrl+Alt+L** de novo com ela aberta: só a página aparece (sem segunda janela preta).
+- [ ] Com a simulação desligada, peça "cria uma pasta Teste e uma nota oi.txt dentro": ela faz sem perguntar.
+- [ ] Peça "apaga a pasta Teste": ela pergunta antes.
+- [ ] Clique no **🛡️** para "sempre" e peça outra pasta: ela volta a perguntar.
 
 ## Comandos
 | Comando | O que faz |
