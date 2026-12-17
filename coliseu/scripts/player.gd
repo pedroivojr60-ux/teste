@@ -200,13 +200,13 @@ func _update_forearms() -> void:
 		var wrist := wrists[k]
 		# o cotovelo acompanha um pouco a mão (braço não é de pau)
 		var hp := hand.transform.origin
-		var elbow: Vector3 = ELBOWS[0 if k == right else 1] + Vector3(hp.x - 0.28, hp.y - 1.1, 0.0) * 0.45
+		var elbow: Vector3 = ELBOWS[0 if k == right else 1] + Vector3((hp.x - 0.28) * 0.5, (hp.y - 1.1) * 0.55, (hp.z + 0.35) * 0.3)
 		var dir := elbow - wrist
 		if dir.length() < 0.01:
 			continue
 		var up := Vector3.UP if absf(dir.normalized().y) < 0.95 else Vector3.FORWARD
 		# o antebraço estica/encolhe um pouco para chegar ao cotovelo
-		var stretch := clampf(dir.length() / FOREARM_LEN, 0.8, 1.4)
+		var stretch := clampf(dir.length() / FOREARM_LEN, 0.8, 1.38)
 		f.transform = Transform3D(Basis.looking_at(dir, up) * Basis.from_scale(Vector3(1, 1, stretch)), wrist)
 
 

@@ -267,7 +267,7 @@ func _attack_anim(atk: int, slash_dir: float) -> String:
 			Fighter.Atk.STAB:
 				return _m("Stab")
 			Fighter.Atk.KICK:
-				return "Unarmed_Melee_Attack_Kick"
+				return _m("Kick") if ap.has_animation(_m("Kick")) else "Unarmed_Melee_Attack_Kick"
 	var pre := "2H" if two_handed else "1H"
 	match atk:
 		Fighter.Atk.SLASH:

@@ -25,6 +25,8 @@ func _ready() -> void:
 	p.max_health = 100000.0   # imortal só para a sessão de fotos
 	p.health = p.max_health
 	var bot: Bot = main.bots[0]
+	bot.max_health = 100000.0
+	bot.health = bot.max_health
 	bot.global_position = p.global_position + Vector3(0.6, 0, -3.2)
 	aim_target = bot
 	await _wait(0.8)

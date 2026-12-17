@@ -28,11 +28,13 @@ const ATTACKS := {
 	# corte horizontal: da direita para a esquerda
 	"Slash_R": [
 		{"t": 0.0, "pose": "guard"},
-		{"t": 0.4, "g": Vector3(-0.62, 1.5, 0.05), "d": Vector3(-0.55, 0.45, -0.7), "e": Vector3(0.6, 0.3, 0.6), "yaw": -0.55, "pitch": -0.05, "pole": Vector3(-1, 0.1, -0.4)},
+		{"t": 0.22, "only2": true, "g": Vector3(-0.45, 1.4, 0.5), "g2": Vector3(-0.45, 1.4, 0.5), "d": Vector3(-0.6, 0.75, 0.3), "e": Vector3(0.5, 0.0, 0.85), "yaw": -0.3, "pitch": -0.02},
+		{"t": 0.4, "g": Vector3(-0.62, 1.5, 0.05), "g2": Vector3(-0.55, 1.5, 0.25), "d2": Vector3(-0.85, 0.5, -0.3), "d": Vector3(-0.55, 0.45, -0.7), "e": Vector3(0.6, 0.3, 0.6), "yaw": -0.55, "pitch": -0.05, "pole": Vector3(-1, 0.1, -0.4)},
 		{"t": 0.47, "g": Vector3(-0.45, 1.42, 0.55), "d": Vector3(-0.85, 0.2, 0.5), "e": Vector3(0.45, 0.0, 1.0), "yaw": -0.25, "pitch": 0.05},
 		{"t": 0.53, "g": Vector3(-0.05, 1.36, 0.82), "d": Vector3(0.1, 0.12, 1.0), "e": Vector3(1.0, 0.0, -0.1), "yaw": 0.1, "pitch": 0.12},
 		{"t": 0.62, "g": Vector3(0.42, 1.3, 0.55), "d": Vector3(0.95, 0.05, 0.1), "e": Vector3(0.1, 0.0, -1.0), "yaw": 0.55, "pitch": 0.15},
-		{"t": 0.75, "g": Vector3(0.35, 1.2, 0.4), "d": Vector3(0.7, 0.2, -0.6), "e": Vector3(-0.6, 0.0, -0.7), "yaw": 0.5, "pitch": 0.1},
+		{"t": 0.68, "only2": true, "g": Vector3(0.5, 1.28, 0.6), "g2": Vector3(0.5, 1.28, 0.6), "d": Vector3(0.95, 0.15, 0.15), "e": Vector3(0.1, 0.0, -1.0), "yaw": 0.55, "pitch": 0.12},
+		{"t": 0.75, "g": Vector3(0.35, 1.2, 0.5), "g2": Vector3(0.42, 1.18, 0.62), "d2": Vector3(0.8, 0.25, 0.35), "d": Vector3(0.8, 0.25, 0.2), "e": Vector3(-0.2, 0.0, -1.0), "yaw": 0.5, "pitch": 0.1},
 		{"t": 1.0, "pose": "guard"},
 	],
 	# corte horizontal: da esquerda para a direita (com as costas da mão)
@@ -42,7 +44,7 @@ const ATTACKS := {
 		{"t": 0.47, "g": Vector3(0.3, 1.42, 0.6), "d": Vector3(0.85, 0.2, 0.5), "e": Vector3(-0.45, 0.0, 1.0), "yaw": 0.25, "pitch": 0.05},
 		{"t": 0.53, "g": Vector3(-0.1, 1.36, 0.82), "d": Vector3(-0.1, 0.12, 1.0), "e": Vector3(-1.0, 0.0, -0.1), "yaw": -0.1, "pitch": 0.12},
 		{"t": 0.62, "g": Vector3(-0.6, 1.3, 0.45), "d": Vector3(-0.95, 0.05, 0.1), "e": Vector3(-0.1, 0.0, -1.0), "yaw": -0.5, "pitch": 0.12},
-		{"t": 0.75, "g": Vector3(-0.55, 1.2, 0.3), "d": Vector3(-0.7, 0.2, -0.6), "e": Vector3(0.6, 0.0, -0.7), "yaw": -0.45, "pitch": 0.08},
+		{"t": 0.75, "g": Vector3(-0.55, 1.2, 0.35), "d": Vector3(-0.75, 0.35, -0.2), "e": Vector3(0.6, 0.0, -0.7), "yaw": -0.45, "pitch": 0.08},
 		{"t": 1.0, "pose": "guard"},
 	],
 	# golpe por cima: arma sobe atrás da cabeça e desce na frente
@@ -85,8 +87,8 @@ const REACTIONS := {
 }
 
 ## Defesa: a lâmina atravessada na frente do rosto/ombro.
-const BLOCK_1H := {"g": Vector3(-0.38, 1.6, 0.6), "d": Vector3(1.0, 0.55, 0.12), "e": Vector3(0.0, 0.35, 1.0), "yaw": 0.12, "pitch": 0.05, "pole": Vector3(-1.0, -0.4, -0.2), "lh": Vector3(0.32, 1.15, 0.35)}
-const BLOCK_2H := {"g": Vector3(-0.28, 1.55, 0.62), "d": Vector3(1.0, 0.42, 0.1), "e": Vector3(0.0, 0.35, 1.0), "yaw": 0.1, "pitch": 0.05, "pole": Vector3(-1.0, -0.6, -0.2)}
+const BLOCK_1H := {"g": Vector3(-0.4, 1.4, 0.74), "d": Vector3(0.35, 0.92, 0.1), "e": Vector3(-0.1, 0.0, 1.0), "yaw": 0.2, "pitch": 0.06, "pole": Vector3(-1.0, -0.8, -0.2), "lh": Vector3(0.26, 1.22, 0.48)}
+const BLOCK_2H := {"g": Vector3(-0.3, 1.32, 0.74), "d": Vector3(0.34, 0.92, 0.14), "e": Vector3(-0.1, 0.0, 1.0), "yaw": 0.16, "pitch": 0.06, "pole": Vector3(-1.0, -0.8, -0.2)}
 
 ## Locomoção procedural com a arma em guarda: passos feitos por IK das pernas.
 ## v = velocidade (m/s) com a animação em velocidade 1 (casa com kay_character),
@@ -172,6 +174,11 @@ func _run() -> void:
 				base_k["head_keep"] = float(k.get("head_keep", 1.0))
 				rk.append(base_k)
 			lib.add_animation("M_" + name + sfx, _bake(stance, 0.6, false, _sample_at.bind(rk), two))
+		# chute frontal com a perna direita (arma continua em guarda)
+		var kick := _bake(stance, 0.8, false, _const.bind(guard), two, {"kick": true})
+		kick.add_marker("release_start", 0.3)
+		kick.add_marker("release_end", 0.45)
+		lib.add_animation("M_Kick" + sfx, kick)
 		# locomoção com a arma em guarda
 		for loco in GAITS:
 			var gp: Dictionary = GAITS[loco]
@@ -208,10 +215,14 @@ func _sample_at(t: float, keys: Array) -> Dictionary:
 func _resolve(keys: Array, guard: Dictionary, two: bool) -> Array:
 	var out := []
 	for k in keys:
+		if k.get("only2", false) and not two:
+			continue
 		var r: Dictionary = guard.duplicate() if k.has("pose") else k.duplicate()
 		r["t"] = k["t"]
 		if two and k.has("g2"):
 			r["g"] = k["g2"]   # pose própria das armas de duas mãos (o cabo é longo)
+			if k.has("d2"):
+				r["d"] = k["d2"]
 		elif two and not k.has("pose"):
 			r["g"] = (r["g"] as Vector3) + Vector3(0.12, -0.04, -0.05)
 		out.append(r)
@@ -287,15 +298,26 @@ func _bake(body_anim: String, length: float, loop: bool, pose_at: Callable, two:
 		var k: Dictionary = pose_at.call(time / length)
 		if not gait.is_empty():
 			k = k.duplicate()
-			var lean := _gait(gait, time / length)
+			var lean := _kick(time / length) if gait.has("kick") else _gait(gait, time / length)
 			k["pitch"] = float(k.get("pitch", 0.0)) + lean.x
 			k["yaw"] = float(k.get("yaw", 0.0)) + lean.y
 		_apply_pose(k, two)
+		if OS.has_environment("MCHECK"):
+			var pr := sk.find_bone("palm_R")
+			var pq: Quaternion = g[pr]
+			var bpen := _blade_pen(_pos(pr) + pq * wep_r.origin, Basis(pq) * wep_r.basis)
+			if bpen > 0.03:
+				print("  lâmina %.3f em t=%.2f" % [bpen * BlockyBody.S, time / length])
+			worst_blade = maxf(worst_blade, bpen)
 		for i in n:
 			var p: int = parents[i]
 			var pr: Quaternion = Quaternion.IDENTITY if p < 0 else g[p]
 			out.rotation_track_insert_key(tracks[i], time, (pr.inverse() * (g[i] as Quaternion)).normalized())
 		out.position_track_insert_key(pos_t, time, hips)
+	if OS.has_environment("MCHECK"):
+		print("PEN braço %.3f m  lâmina %.3f m" % [worst_pen * BlockyBody.S, worst_blade * BlockyBody.S])
+		worst_pen = 0.0
+		worst_blade = 0.0
 	return out
 
 
@@ -354,19 +376,105 @@ func _apply_pose(k: Dictionary, two: bool) -> void:
 	var wb := xf.basis * _wbasis(k)
 	var grip: Vector3 = xf * (k["g"] as Vector3)
 	var pole: Vector3 = xf.basis * (k.get("pole", Vector3(-1.0, -0.8, -0.3)) as Vector3)
+	var g0 := g.duplicate()
 	_arm("R", grip, wb, wep_r, pole)
+	# braço atravessando o corpo? empurra a mão para a frente (e para fora)
+	# até o antebraço passar por fora do peito/quadril/cabeça
+	var fwd := xf.basis * Vector3(0, 0, 1)
+	for it in 14:
+		var pen := maxf(_penetration("R"), _blade_pen(grip, wb))
+		if pen < 0.004:
+			break
+		grip += fwd * clampf(pen, 0.02, 0.08)
+		g = g0.duplicate()
+		_arm("R", grip, wb, wep_r, pole)
+	if OS.has_environment("MCHECK"):
+		worst_pen = maxf(worst_pen, _penetration("R"))
 	if OS.has_environment("MDEBUG"):
 		var pr := sk.find_bone("palm_R")
 		print("two=", two, " chest=", _chest().basis.get_euler(), " xf=", xf.basis.get_euler(), " want_d=", wb.y, " got_d=", ((g[pr] as Quaternion) * wep_r.basis.get_rotation_quaternion()) * Vector3.UP, " grip=", grip, " got=", _pos(pr) + (g[pr] as Quaternion) * wep_r.origin)
 	if two:
 		var lgrip := grip - wb.y * 0.27
 		_arm("L", lgrip, wb * Basis(Vector3.UP, PI), wep_l, Vector3(1.0, -0.8, -0.2))
+		for it in 16:
+			var pen := maxf(maxf(_penetration("L"), _penetration("R")), _blade_pen(grip, wb))
+			if pen < 0.004:
+				break
+			grip += fwd * clampf(pen, 0.02, 0.08)
+			g = g0.duplicate()
+			_arm("R", grip, wb, wep_r, pole)
+			lgrip = grip - wb.y * 0.27
+			_arm("L", lgrip, wb * Basis(Vector3.UP, PI), wep_l, Vector3(1.0, -0.8, -0.2))
+		if OS.has_environment("MCHECK") and _penetration("L") > 0.03:
+			print("  L=%.3f R=%.3f" % [_penetration("L") * BlockyBody.S, _penetration("R") * BlockyBody.S])
+		if OS.has_environment("MCHECK"):
+			worst_pen = maxf(worst_pen, _penetration("L"))
 		if OS.has_environment("MDEBUG"):
 			var pr := sk.find_bone("palm_R")
 			print("AFTER_L got_d=", ((g[pr] as Quaternion) * wep_r.basis.get_rotation_quaternion()) * Vector3.UP, " wepnode=", (g[sk.find_bone("wep_pos_R")] as Quaternion) * Vector3.UP)
 	else:
 		var lh: Vector3 = xf * (k.get("lh", GUARD_1H["lh"]) as Vector3)
+		var gl := g.duplicate()
 		_arm("L", lh, Basis(), Transform3D(), Vector3(1.0, -0.9, -0.3), false)
+		for it in 12:
+			var pen := _penetration("L")
+			if pen < 0.004:
+				break
+			lh += xf.basis * Vector3(0.03, 0.0, 1.0) * clampf(pen, 0.02, 0.08)
+			g = gl.duplicate()
+			_arm("L", lh, Basis(), Transform3D(), Vector3(1.0, -0.9, -0.3), false)
+		if OS.has_environment("MCHECK"):
+			worst_pen = maxf(worst_pen, _penetration("L"))
+
+
+## Caixas do corpo que os braços não podem atravessar: osso, tamanho e
+## início ao longo do osso (em metros, como no BlockyBody).
+const SOLIDS := [["torso", Vector3(0.38, 0.47, 0.22), 0.0], ["pelvis", Vector3(0.34, 0.24, 0.21), -0.08], ["head", Vector3(0.29, 0.31, 0.29), 0.025]]
+const LIMB_R := 0.05   # meia espessura do antebraço (m)
+var worst_pen := 0.0
+var worst_blade := 0.0
+
+## Quanto (unidades do esqueleto) o braço `side` entra nas caixas do corpo.
+func _penetration(side: String) -> float:
+	var up := sk.find_bone("arm_upper_" + side)
+	var lo := sk.find_bone("arm_lower_" + side)
+	var pa := sk.find_bone("palm_" + side)
+	var sh := _pos(up)
+	var el := _pos(lo)
+	var wr := _pos(pa)
+	var hand := wr + (g[pa] as Quaternion) * Vector3(0, 0.09 / BlockyBody.S, 0)
+	var pts := []
+	for i in 5:
+		pts.append(sh.lerp(el, 0.55 + i * 0.1))
+	for i in 7:
+		pts.append(el.lerp(wr, i / 6.0))
+	pts.append(wr.lerp(hand, 0.5))
+	pts.append(hand)
+	return _pts_pen(pts, LIMB_R)
+
+
+func _blade_pen(grip: Vector3, wb: Basis) -> float:
+	var bp := []
+	for i in range(2, 10):
+		bp.append(grip + wb.y * (i * 0.1 / BlockyBody.S))
+	return _pts_pen(bp, 0.02)
+
+
+func _pts_pen(pts: Array, radius: float) -> float:
+	var worst := 0.0
+	var r := radius / BlockyBody.S
+	for so in SOLIDS:
+		var b := sk.find_bone(so[0])
+		var q: Quaternion = g[b]
+		var size: Vector3 = (so[1] as Vector3) / BlockyBody.S
+		var c: Vector3 = _pos(b) + q * Vector3(0, float(so[2]) / BlockyBody.S + size.y * 0.5, 0)
+		var half := size * 0.5 + Vector3(r, r, r)
+		var qi := q.inverse()
+		for p in pts:
+			var l: Vector3 = qi * ((p as Vector3) - c)
+			var d := minf(minf(half.x - absf(l.x), half.y - absf(l.y)), half.z - absf(l.z))
+			worst = maxf(worst, d)
+	return worst
 
 
 ## IK de dois ossos do braço; com `orient`, a mão gira para a arma ficar
@@ -438,6 +546,35 @@ func _gait(gp: Dictionary, u: float) -> Vector2:
 		_leg(side, target, pitch)
 	# o tronco gira ao contrário do quadril e inclina no sentido do movimento
 	return Vector2(float(gp["lean"]) * (1.0 if dir.z >= 0.0 else 1.0), -sway * 0.8)
+
+
+## Chute frontal: joelho sobe, perna estica na altura da barriga e volta.
+## Chaves do pé direito em metros (x, altura acima do chão, frente).
+const KICK_KEYS := [
+	[0.0, Vector3(0.0, 0.0, 0.02), 0.0, 0.0],
+	[0.3, Vector3(0.02, 0.42, 0.22), 0.6, -0.08],
+	[0.42, Vector3(0.04, 0.82, 0.78), -0.5, -0.3],
+	[0.55, Vector3(0.04, 0.8, 0.74), -0.5, -0.28],
+	[0.75, Vector3(0.02, 0.38, 0.2), 0.5, -0.06],
+	[1.0, Vector3(0.0, 0.0, 0.02), 0.0, 0.0],
+]
+
+func _kick(u: float) -> Vector2:
+	var pel := sk.find_bone("pelvis")
+	hips = sk.get_bone_global_rest(pel).origin - Vector3(0, 0.03, 0)
+	g[pel] = sk.get_bone_global_rest(pel).basis.get_rotation_quaternion()
+	var ankle_y := sk.get_bone_global_rest(sk.find_bone("foot_L")).origin.y
+	_leg("L", Vector3(FOOT_X, ankle_y, -0.06), 0.0)
+	var i := 0
+	while i < KICK_KEYS.size() - 2 and u > KICK_KEYS[i + 1][0]:
+		i += 1
+	var a: Array = KICK_KEYS[i]
+	var b: Array = KICK_KEYS[i + 1]
+	var w := clampf((u - a[0]) / (b[0] - a[0]), 0.0, 1.0)
+	w = w * w * (3.0 - 2.0 * w)
+	var m: Vector3 = (a[1] as Vector3).lerp(b[1], w) / BlockyBody.S
+	_leg("R", Vector3(-FOOT_X + m.x, ankle_y + m.y, m.z), lerpf(a[2], b[2], w))
+	return Vector2(lerpf(a[3], b[3], w), 0.0)
 
 
 ## IK da perna: tornozelo em `target`, joelho para a frente, pé reto.

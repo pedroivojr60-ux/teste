@@ -143,7 +143,7 @@ func _spawn_bot(index: int, skill: float, demo: bool) -> void:
 	world.add_child(b)
 	if demo:
 		b.team = 1 + index    # bots do menu lutam entre si
-		b.global_position = Vector3(-1.5 + index * 3.0, 0.2, 0)
+		b.global_position = Vector3(-1.5 + (index % 2) * 3.0, 0.2, 0)
 	else:
 		var gate := randi() % 4 if index > 0 else wave % 4
 		var slot := 0

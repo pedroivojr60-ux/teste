@@ -421,7 +421,8 @@ func idle_pose() -> Transform3D:
 func weapon_pose() -> Transform3D:
 	var idle := idle_pose()
 	if blocking:
-		return _pose(Vector3(0.08, 1.45, -0.45), 5.0, 0.0, 80.0)
+		# defesa: arma erguida à direita, lâmina inclinada para a esquerda
+		return _pose(Vector3(0.36, 1.5, -0.52), -6.0, -12.0, 64.0)
 	var p := progress()
 	var sm := smoothstep(0.0, 1.0, p)
 	match state:
