@@ -230,8 +230,7 @@ func set_weapon(w: Dictionary) -> void:
 	else:
 		hand.add_child(weapon_node)
 	two_handed = bool(w.get("two_handed", false))
-	var wu := float(w.get("windup", 0.4))
-	weight_sfx = "H" if two_handed and wu >= 0.55 else ("L" if not two_handed and wu <= 0.3 else "")
+	weight_sfx = String(w.get("weight", ""))
 	_last_state = -1
 
 
@@ -394,7 +393,10 @@ func animate(f: Fighter, delta: float) -> void:
 	if ap.callback_mode_process != AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_MANUAL:
 		ap.callback_mode_process = AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_MANUAL
 	_animate(f, delta)
+	var sp := ap.speed_scale
+	ap.speed_scale = sp * f.anim_rate
 	ap.advance(delta)
+	ap.speed_scale = sp
 	_overlay_legs(f, delta)
 
 
@@ -478,7 +480,7 @@ func _loco_pick(f: Fighter) -> Array:
 	var v := f.global_transform.basis.inverse() * f.velocity
 	v.y = 0.0
 	var spd := v.length()
-	if not f.is_on_floor() and absf(f.velocity.y) > 1.0:
+	if not (f.is_on_floor() or f.test_grounded) and absf(f.velocity.y) > 1.0:
 		return []
 	if spd < 0.35:
 		# girando parado: passinhos laterais para os pés não escorregarem
@@ -541,6 +543,12 @@ func _animate(f: Fighter, delta: float) -> void:
 
 	var st := int(f.state)
 	match f.state:
+		Fighter.State.RECOVERY when f.impact_stop:
+			# arma de impacto: congela no corpo do alvo e volta à guarda sem continuação
+			if f.state_time < Fighter.IMPACT_HOLD:
+				ap.speed_scale = 0.0
+			else:
+				_play(_m("Guard"), maxf(f.state_duration - f.state_time, 0.15) * 0.8, 1.0)
 		Fighter.State.RECOVERY when f.rebound and ap.has_animation(_m("Rebound")):
 			if st != _last_state or _anim != _m("Rebound"):
 				_play(_m("Rebound"), 0.06, ap.get_animation(_m("Rebound")).length / maxf(f.state_duration, 0.1), true)
@@ -575,7 +583,7 @@ func _animate(f: Fighter, delta: float) -> void:
 				_play(_m("Block") if G6_KINDS.has(kind) else "Blocking", 0.12)
 			elif _cheering:
 				_play("Cheer", 0.3)
-			elif not f.is_on_floor():
+			elif not (f.is_on_floor() or f.test_grounded):
 				_play("Jump_Idle", 0.2)
 			else:
 				_locomotion(f)

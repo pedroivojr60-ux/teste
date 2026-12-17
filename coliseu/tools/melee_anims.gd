@@ -188,24 +188,24 @@ func _run() -> void:
 		var guard: Dictionary = GUARD_2H if two else GUARD_1H
 		var stance := "Guard_2H" if two else "Guard_1H"
 		# guarda (respiração leve)
-		lib.add_animation("M_Guard" + sfx, _bake(stance, 2.0, true, _breathe.bind(guard), two))
+		_add(lib, "M_Guard" + sfx, _bake(stance, 2.0, true, _breathe.bind(guard), two))
 		# defesa
 		var blk: Dictionary = BLOCK_2H if two else BLOCK_1H
-		lib.add_animation("M_Block" + sfx, _bake(stance, 1.0, true, _const.bind(blk), two))
+		_add(lib, "M_Block" + sfx, _bake(stance, 1.0, true, _const.bind(blk), two))
 		# golpes
 		for name in ATTACKS:
 			var keys: Array = _resolve(ATTACKS[name], guard, two)
 			var a := _bake(stance, 1.0, false, _sample_at.bind(keys), two)
 			a.add_marker("release_start", 0.4)
 			a.add_marker("release_end", 0.62)
-			lib.add_animation("M_" + name + sfx, a)
-			# variações de peso: armas pesadas (2H) e leves (1H)
-			var wsfx := "H" if two else "L"
-			var vk := _weighted(keys, guard, 1.0 if two else -1.0)
-			var av := _bake(stance, 1.0, false, _sample_at.bind(vk), two)
-			av.add_marker("release_start", 0.4)
-			av.add_marker("release_end", 0.62)
-			lib.add_animation("M_" + name + sfx + wsfx, av)
+			_add(lib, "M_" + name + sfx, a)
+			# variações de peso: L = leve, H = pesada, X = muito pesada
+			for wsfx in (["H", "X"] if two else ["L", "H"]):
+				var vk := _weighted(keys, guard, WEIGHT_K[wsfx])
+				var av := _bake(stance, 1.0, false, _sample_at.bind(vk), two)
+				av.add_marker("release_start", 0.4)
+				av.add_marker("release_end", 0.62)
+				_add(lib, "M_" + name + sfx + wsfx, av)
 		# reações
 		for name in REACTIONS:
 			var rk := []
@@ -221,19 +221,19 @@ func _run() -> void:
 				base_k["head_keep"] = float(k.get("head_keep", 1.0))
 				base_k["roll"] = float(base_k.get("roll", 0.0)) + float(k.get("roll", 0.0))
 				rk.append(base_k)
-			lib.add_animation("M_" + name + sfx, _bake(stance, 0.6, false, _sample_at.bind(rk), two))
+			_add(lib, "M_" + name + sfx, _bake(stance, 0.6, false, _sample_at.bind(rk), two))
 		# mortes: cai para o lado do golpe (frente, trás, esquerda, direita)
 		for dn in DEATHS:
-			lib.add_animation("M_Death_" + dn + sfx, _bake_death(stance, DEATHS[dn], two))
+			_add(lib, "M_Death_" + dn + sfx, _bake_death(stance, DEATHS[dn], two))
 		# chute frontal com a perna direita (arma continua em guarda)
 		var kick := _bake(stance, 0.8, false, _const.bind(guard), two, {"kick": true})
 		kick.add_marker("release_start", 0.3)
 		kick.add_marker("release_end", 0.45)
-		lib.add_animation("M_Kick" + sfx, kick)
+		_add(lib, "M_Kick" + sfx, kick)
 		# locomoção com a arma em guarda
 		for loco in GAITS:
 			var gp: Dictionary = GAITS[loco]
-			lib.add_animation("M_" + loco + sfx, _bake(stance, float(gp["t"]), true, _const.bind(guard), two, gp))
+			_add(lib, "M_" + loco + sfx, _bake(stance, float(gp["t"]), true, _const.bind(guard), two, gp))
 	if OS.has_environment("MDEBUG"):
 		ap.add_animation_library("m", lib)
 		for an in ["m/M_Guard_1H", "m/M_Guard_2H", "m/M_Block_2H"]:
@@ -243,6 +243,12 @@ func _run() -> void:
 	ResourceSaver.save(lib, OUT)
 	print("salvo ", OUT, ": ", lib.get_animation_list())
 	quit()
+
+
+func _add(lib: AnimationLibrary, n: String, a: Animation) -> void:
+	lib.add_animation(n, a)
+	if OS.has_environment("MCHECK"):
+		print("  ^ ", n)
 
 
 func _breathe(t: float, guard: Dictionary) -> Dictionary:
@@ -265,7 +271,57 @@ func _sample_at(t: float, keys: Array) -> Dictionary:
 ## mãos, aproxima o cabo do centro do corpo.
 ## Exagera (k > 0, arma pesada) ou encurta (k < 0, arma leve) um golpe:
 ## preparação mais para trás, tronco girando mais e continuação mais longa.
+const WEIGHT_K := {"L": -1.0, "H": 1.0, "X": 1.6}
+
+
 func _weighted(keys: Array, guard: Dictionary, k: float) -> Array:
+	var out := _weighted_shape(keys, guard, k)
+	if k <= 0.0:
+		return out
+	# armas pesadas: a arma chega quase no alto cedo e "carrega" ali
+	# (pausa no topo antes de descer), em vez de ir direto ao golpe
+	for i in range(1, out.size()):
+		if absf(float(out[i]["t"]) - 0.4) < 0.001:
+			var hang := _lerp_key(out[i - 1], out[i], 0.88)
+			hang["t"] = 0.4 - 0.08 * minf(k, 1.5)
+			if hang["t"] > float(out[i - 1]["t"]) + 0.04:
+				out.insert(i, hang)
+			break
+	# corpo inteiro no golpe: na preparação o tronco vai para trás e a arma
+	# desce atrás das costas; no golpe os joelhos dobram e o tronco mergulha
+	var kb := k if k > 0.0 else k * 0.5   # leves: só um pouco menos de corpo
+	for r in out:
+		var t: float = r["t"]
+		if t <= 0.0 or t >= 1.0:
+			continue
+		if t <= 0.4:
+			var w := smoothstep(0.0, 0.4, t)
+			r["pitch"] = float(r.get("pitch", 0.0)) - 0.14 * kb * w
+			r["drop"] = maxf(0.035 * kb * w, 0.0)
+			var tilt := Basis(Vector3.RIGHT, -0.28 * kb * w)
+			r["d"] = tilt * (r["d"] as Vector3)
+			r["e"] = tilt * (r["e"] as Vector3)
+		else:
+			r["pitch"] = float(r.get("pitch", 0.0)) + (0.16 if t <= 0.62 else 0.22) * minf(kb, 1.15)
+			r["drop"] = maxf((0.1 if t <= 0.75 else 0.05) * kb, 0.0)
+	return out
+
+
+func _lerp_key(a: Dictionary, b: Dictionary, w: float) -> Dictionary:
+	var r := b.duplicate()
+	r["g"] = (a["g"] as Vector3).lerp(b["g"], w)
+	r["d"] = (a["d"] as Vector3).normalized().slerp((b["d"] as Vector3).normalized(), w)
+	r["e"] = (a["e"] as Vector3).normalized().slerp((b["e"] as Vector3).normalized(), w)
+	for f in ["yaw", "pitch", "roll"]:
+		r[f] = lerpf(float(a.get(f, 0.0)), float(b.get(f, 0.0)), w)
+	if a.has("pole") or b.has("pole"):
+		var pa: Vector3 = a.get("pole", Vector3(-1.0, -0.8, -0.3))
+		var pb: Vector3 = b.get("pole", Vector3(-1.0, -0.8, -0.3))
+		r["pole"] = pa.lerp(pb, w)
+	return r
+
+
+func _weighted_shape(keys: Array, guard: Dictionary, k: float) -> Array:
 	var out := []
 	var g0: Vector3 = guard["g"]
 	for key in keys:
@@ -324,6 +380,7 @@ func _sample(keys: Array, t: float) -> Dictionary:
 	out["yaw"] = lerpf(float(k1.get("yaw", 0.0)), float(k2.get("yaw", 0.0)), s)
 	out["pitch"] = lerpf(float(k1.get("pitch", 0.0)), float(k2.get("pitch", 0.0)), s)
 	out["roll"] = lerpf(float(k1.get("roll", 0.0)), float(k2.get("roll", 0.0)), s)
+	out["drop"] = lerpf(float(k1.get("drop", 0.0)), float(k2.get("drop", 0.0)), s)
 	out["head_keep"] = lerpf(float(k1.get("head_keep", 1.0)), float(k2.get("head_keep", 1.0)), s)
 	var p1: Vector3 = k1.get("pole", Vector3(-1.0, -0.8, -0.3))
 	var p2: Vector3 = k2.get("pole", Vector3(-1.0, -0.8, -0.3))
@@ -435,6 +492,14 @@ func _rotate_tree(bone: int, q: Quaternion) -> void:
 
 
 func _apply_pose(k: Dictionary, two: bool) -> void:
+	var drop := float(k.get("drop", 0.0))
+	if drop > 0.001:
+		# agacha: o quadril desce e os pés continuam plantados
+		var fl := _pos(sk.find_bone("foot_L"))
+		var fr := _pos(sk.find_bone("foot_R"))
+		hips.y -= drop
+		_leg("L", fl, 0.0)
+		_leg("R", fr, 0.0)
 	var torso := sk.find_bone("torso")
 	var head := sk.find_bone("head")
 	var yaw := float(k.get("yaw", 0.0))

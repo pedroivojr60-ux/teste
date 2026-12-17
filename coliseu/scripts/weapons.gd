@@ -7,6 +7,8 @@ extends RefCounted
 ##   release  -> o golpe está "vivo" e causa dano
 ##   recovery -> recuperação depois do golpe
 ## dmg = [corte, por cima, estocada]
+## kind: "cut" (lâmina: atravessa o alvo e segue) ou "blunt" (impacto: para no alvo)
+## weight: "L" leve, "" média, "H" pesada, "X" muito pesada (animações próprias)
 
 const STEEL := Color(0.74, 0.76, 0.8)
 const DARK_STEEL := Color(0.42, 0.44, 0.48)
@@ -16,37 +18,37 @@ const GOLD := Color(0.85, 0.66, 0.24)
 
 const LIST := [
 	{
-		"id": "espada_longa", "scene": "res://assets/armas/espada_longa.glb", "name": "Espada Longa", "two_handed": false,
+		"id": "espada_longa", "kind": "cut", "weight": "", "scene": "res://assets/armas/espada_longa.glb", "name": "Espada Longa", "two_handed": false,
 		"desc": "Equilibrada e rápida. Boa em tudo.",
 		"windup": 0.40, "release": 0.22, "recovery": 0.36,
 		"dmg": [40.0, 50.0, 40.0], "reach": 2.0, "stamina": 12.0, "block_drain": 1.0,
 	},
 	{
-		"id": "montante", "scene": "res://assets/armas/montante.glb", "name": "Montante", "two_handed": true,
+		"id": "montante", "kind": "cut", "weight": "", "scene": "res://assets/armas/montante.glb", "name": "Montante", "two_handed": true,
 		"desc": "Espada enorme de duas mãos. Alcance longo.",
 		"windup": 0.50, "release": 0.26, "recovery": 0.46,
 		"dmg": [52.0, 62.0, 48.0], "reach": 2.55, "stamina": 16.0, "block_drain": 1.2,
 	},
 	{
-		"id": "machado_guerra", "scene": "res://assets/armas/machado_guerra.glb", "name": "Machado de Guerra", "two_handed": true,
+		"id": "machado_guerra", "kind": "cut", "weight": "H", "scene": "res://assets/armas/machado_guerra.glb", "name": "Machado de Guerra", "two_handed": true,
 		"desc": "Lento e brutal. Cortes devastadores.",
 		"windup": 0.56, "release": 0.26, "recovery": 0.5,
 		"dmg": [62.0, 78.0, 28.0], "reach": 2.15, "stamina": 18.0, "block_drain": 1.4,
 	},
 	{
-		"id": "machadinha", "scene": "res://assets/armas/machadinha.glb", "name": "Machadinha", "two_handed": false,
+		"id": "machadinha", "kind": "cut", "weight": "L", "scene": "res://assets/armas/machadinha.glb", "name": "Machadinha", "two_handed": false,
 		"desc": "Curta e muito rápida. Pressão constante.",
 		"windup": 0.28, "release": 0.18, "recovery": 0.28,
 		"dmg": [30.0, 38.0, 22.0], "reach": 1.5, "stamina": 9.0, "block_drain": 0.9,
 	},
 	{
-		"id": "maca", "scene": "res://assets/armas/maca.glb", "name": "Maça", "two_handed": false,
+		"id": "maca", "kind": "blunt", "weight": "H", "scene": "res://assets/armas/maca.glb", "name": "Maça", "two_handed": false,
 		"desc": "Esmaga defesas: drena muito vigor de quem bloqueia.",
 		"windup": 0.44, "release": 0.22, "recovery": 0.4,
 		"dmg": [45.0, 58.0, 26.0], "reach": 1.7, "stamina": 14.0, "block_drain": 2.0,
 	},
 	{
-		"id": "martelo", "scene": "res://assets/armas/martelo.glb", "name": "Martelo de Guerra", "two_handed": true,
+		"id": "martelo", "kind": "blunt", "weight": "X", "scene": "res://assets/armas/martelo.glb", "name": "Martelo de Guerra", "two_handed": true,
 		"desc": "Golpe por cima que quase derruba qualquer um.",
 		"windup": 0.6, "release": 0.26, "recovery": 0.52,
 		"dmg": [48.0, 90.0, 30.0], "reach": 2.2, "stamina": 19.0, "block_drain": 1.7,

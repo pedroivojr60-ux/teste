@@ -48,6 +48,14 @@ var sweep_prev := 0.0
 var queued_attack := -1
 var rebound := false        # o último golpe bateu numa defesa (a arma quica)
 var was_parried := false
+var impact_stop := false    # arma de impacto acertou: parou no alvo (sem continuação)
+var impact_p := 0.0
+var impact_pending := -1.0  # acertou com arma de impacto: para quando o golpe chegar aqui         # em que ponto do golpe ela parou
+var cut_drag := 0.0         # lâmina atravessando o alvo: o golpe perde velocidade um instante
+var anim_rate := 1.0
+var test_grounded := false  # só nas ferramentas de teste (sem física rodando)        # multiplica a velocidade da animação (o corte "arrasta" na carne)
+const IMPACT_HOLD := 0.11
+const WEIGHT_F := {"L": -1.0, "": 0.0, "H": 1.0, "X": 1.6}
 var last_hit_kind := "L"     # de onde veio o último golpe: L, R, Top, Stab    # o atordoamento atual veio de uma aparada
 
 var blocking := false
@@ -117,6 +125,9 @@ func try_attack(a: int) -> bool:
 	attack = a as Atk
 	rebound = false
 	was_parried = false
+	impact_stop = false
+	impact_pending = -1.0
+	cut_drag = 0.0
 	if attack == Atk.SLASH:
 		slash_dir = -slash_dir
 	blocking = false
@@ -206,12 +217,25 @@ func _update_combat(delta: float) -> void:
 		return
 	if blocking:
 		block_time += delta
-	state_time += delta
+	anim_rate = 1.0
+	if cut_drag > 0.0:
+		cut_drag -= delta
+		if state == State.RELEASE:
+			anim_rate = 0.35
+	state_time += delta * anim_rate
 	match state:
 		State.WINDUP:
 			if state_time >= state_duration:
 				_enter(State.RELEASE)
 		State.RELEASE:
+			if impact_pending >= 0.0:
+				if progress() >= impact_pending:
+					impact_stop = true
+					impact_p = impact_pending
+					impact_pending = -1.0
+					velocity += global_transform.basis.z * 0.6
+					_enter(State.RECOVERY, float(weapon["recovery"]) * 0.9 + IMPACT_HOLD)
+				return
 			_check_hits()
 			if state == State.RELEASE and state_time >= state_duration:
 				_enter(State.RECOVERY)
@@ -300,10 +324,29 @@ func _check_hits() -> void:
 		if result == "hit":
 			did_hit = true
 			landed_hit.emit(self, o, _damage())
+			if attack != Atk.KICK and is_blunt():
+				# impacto: a arma segue até encostar no alvo e para ali (sem atravessar)
+				var contact := 0.55
+				if attack == Atk.OVERHEAD:
+					contact = 0.62
+				elif attack == Atk.STAB:
+					contact = 0.75
+				impact_pending = maxf(p, contact)
+				return
+			# lâmina: atravessa e segue, mas perde velocidade por um instante
+			cut_drag = 0.08 + 0.03 * weight_f()
 	sweep_prev = cur
 
 
 ## Recebe um golpe. Retorna "hit", "block", "parry" ou "none".
+func is_blunt() -> bool:
+	return String(weapon.get("kind", "cut")) == "blunt"
+
+
+func weight_f() -> float:
+	return float(WEIGHT_F.get(String(weapon.get("weight", "")), 0.0))
+
+
 func receive_hit(attacker: Fighter, dmg: float, atk: int) -> String:
 	if state == State.DEAD:
 		return "none"
@@ -445,10 +488,26 @@ func weapon_pose() -> Transform3D:
 	var sm := smoothstep(0.0, 1.0, p)
 	match state:
 		State.WINDUP:
-			return idle.interpolate_with(_attack_start_pose(), sm)
+			# pesadas chegam ao alto cedo e "carregam"; leves vão direto
+			var wf := weight_f()
+			var e := sm
+			if wf > 0.0:
+				e = lerpf(sm, 1.0 - pow(1.0 - p, 3.0), clampf(wf, 0.0, 1.0))
+			return idle.interpolate_with(_attack_start_pose(), e)
 		State.RELEASE:
 			return _release_pose(p)
 		State.RECOVERY:
+			if impact_stop:
+				# parou no alvo: segura um instante, recua um pouco e volta à guarda
+				var hold := IMPACT_HOLD / maxf(state_duration, 0.01)
+				var at := _release_pose(impact_p)
+				if p < hold:
+					return at
+				var u := smoothstep(0.0, 1.0, (p - hold) / (1.0 - hold))
+				var back := at.translated(Vector3(0, 0.05, 0.12))
+				if u < 0.25:
+					return at.interpolate_with(back, u / 0.25)
+				return back.interpolate_with(idle, (u - 0.25) / 0.75)
 			if rebound:
 				# a arma quica para trás e para cima e volta à guarda
 				return _pose(Vector3(0.42, 1.5, -0.15), 35.0, -15.0, -35.0).interpolate_with(idle, sm)
@@ -463,10 +522,12 @@ func weapon_pose() -> Transform3D:
 func _attack_start_pose() -> Transform3D:
 	match attack:
 		Atk.SLASH:
-			return _pose(Vector3(0.3 * slash_dir + 0.05, 1.3, -0.1), -85.0, slash_dir * -110.0, 0.0)
+			var wf := weight_f()
+			return _pose(Vector3((0.3 + 0.04 * wf) * slash_dir + 0.05, 1.3 + 0.03 * wf, -0.1 + 0.04 * wf), -85.0, slash_dir * -110.0 * (1.0 + 0.12 * wf), 0.0)
 		Atk.OVERHEAD:
 			# arma erguida acima do ombro direito, sem passar por cima da câmera
-			return _pose(Vector3(0.4, 1.68, -0.28), 18.0, 0.0, -28.0)
+			var wf := weight_f()
+			return _pose(Vector3(0.4, 1.68 + 0.05 * wf, -0.28 + 0.05 * wf), 18.0 + 8.0 * wf, 0.0, -28.0)
 		Atk.STAB:
 			return _pose(Vector3(0.25, 1.2, 0.05), -90.0, 6.0, 0.0)
 	return idle_pose()
