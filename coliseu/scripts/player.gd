@@ -13,7 +13,10 @@ var fp_tip := 1.0
 var gauntlets: Array[Node3D] = []
 var forearms: Array[Node3D] = []
 ## Cotovelos (espaço do corpo, como a pose da mão): o antebraço sempre aponta para eles.
-const ELBOWS := [Vector3(0.4, 0.9, 0.02), Vector3(-0.14, 0.86, 0.06)]
+## Cotovelos (espaço do viewmodel): abaixo da tela, um de cada lado, para os
+## braços entrarem pelos cantos como em Mordhau/Chivalry.
+const ELBOWS := [Vector3(0.56, 0.8, 0.12), Vector3(-0.28, 0.8, 0.14)]
+const FOREARM_LEN := 0.36
 const WRIST := Vector3(0, -0.01, 0.045)
 const PLAYER_KIND := "cavaleiro"
 var pitch := 0.0
@@ -90,6 +93,11 @@ func _on_weapon_changed() -> void:
 	var s := (float(weapon["reach"]) * 0.56) / tip
 	weapon_node.scale = Vector3.ONE * s
 	fp_tip = tip * s
+	# armas de uma mão: só a mão direita no cabo
+	var two := bool(weapon.get("two_handed", false))
+	if gauntlets.size() > 1:
+		gauntlets[1].visible = two
+		forearms[1].visible = two
 	Game.set_layers(weapon_node, 4)
 	if model:
 		model.set_weapon(weapon)
@@ -186,7 +194,7 @@ func _update_forearms() -> void:
 	for g in gauntlets:
 		wrists.append(inv * (g.global_transform * WRIST))
 	# a mão mais à direita usa o cotovelo direito (braços não se cruzam)
-	var right := 0 if wrists.size() < 2 or wrists[0].x >= wrists[1].x else 1
+	var right := 0 if wrists.size() < 2 or not gauntlets[1].visible or wrists[0].x >= wrists[1].x else 1
 	for k in forearms.size():
 		var f := forearms[k]
 		var wrist := wrists[k]
@@ -197,7 +205,9 @@ func _update_forearms() -> void:
 		if dir.length() < 0.01:
 			continue
 		var up := Vector3.UP if absf(dir.normalized().y) < 0.95 else Vector3.FORWARD
-		f.transform = Transform3D(Basis.looking_at(dir, up), wrist)
+		# o antebraço estica/encolhe um pouco para chegar ao cotovelo
+		var stretch := clampf(dir.length() / FOREARM_LEN, 0.8, 1.4)
+		f.transform = Transform3D(Basis.looking_at(dir, up) * Basis.from_scale(Vector3(1, 1, stretch)), wrist)
 
 
 func _on_block_event(_parried: bool) -> void:

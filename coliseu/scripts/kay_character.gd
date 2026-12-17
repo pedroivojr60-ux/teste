@@ -397,10 +397,7 @@ func _locomotion(f: Fighter) -> void:
 	elif fwd < 0.0:
 		_play("Walking_Backwards", 0.2, clampf(spd / 2.2, 0.6, 1.6))
 	elif spd > 5.2:
-		if G6_KINDS.has(kind):
-			_play("g6/human_male_run", 0.2, clampf(spd / 6.5, 0.7, 1.3))
-		else:
-			_play("Running_A", 0.2, clampf(spd / 6.0, 0.7, 1.4))
+		_play("Running_A", 0.2, clampf(spd / 6.0, 0.7, 1.4))
 	else:
 		_play("Walking_A", 0.2, clampf(spd / 2.3, 0.6, 1.8))
 

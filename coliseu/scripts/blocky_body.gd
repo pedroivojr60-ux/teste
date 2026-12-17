@@ -239,8 +239,16 @@ static func fp_forearm(kind: String) -> MeshInstance3D:
 	var o: Dictionary = OUTFITS.get(kind, OUTFITS["cavaleiro"])
 	var rng := RandomNumberGenerator.new()
 	rng.seed = hash(kind + "fpa")
-	# ao longo de -Z (o antebraço olha para o cotovelo)
-	var es := [BlockMesh.box(Vector3(0.078, 0.078, 0.36), Vector3(0, 0, -0.17), o.get("forearm", ["skin"]), "forearm")]
-	if "elbows" in o.get("extras", []) or o.get("forearm", [""])[0] == "plate":
-		es.append(BlockMesh.box(Vector3(0.09, 0.09, 0.035), Vector3(0, 0, -0.03), ["plate", (o["forearm"] as Array)[1]], "cuff"))
+	# do pulso (0) ao cotovelo (-Z, 0,36): mais fino no pulso, mais grosso perto do cotovelo
+	var fa: Array = o.get("forearm", ["skin"])
+	var plate: bool = fa[0] == "plate"
+	var st: Array = ["vambrace", fa[1]] if plate else fa
+	var es := [
+		BlockMesh.box(Vector3(0.072, 0.07, 0.19), Vector3(0, 0, -0.12), st, "forearm"),
+		BlockMesh.box(Vector3(0.084, 0.08, 0.16), Vector3(0, -0.002, -0.285), st, "forearm"),
+	]
+	if plate:
+		# punho da manopla (abre um pouco) e cotoveleira
+		es.append(BlockMesh.box(Vector3(0.094, 0.09, 0.06), Vector3(0, 0, -0.02), ["plate", (fa[1] as Color).darkened(0.05)], "cuff"))
+		es.append(BlockMesh.box(Vector3(0.1, 0.096, 0.05), Vector3(0, 0.004, -0.36), ["plate", fa[1]], "cop"))
 	return BlockMesh.build(es, PX_M * 4.0, o, rng)

@@ -70,9 +70,21 @@ const ATTACKS := {
 const BLOCK_1H := {"g": Vector3(-0.38, 1.6, 0.6), "d": Vector3(1.0, 0.55, 0.12), "e": Vector3(0.0, 0.35, 1.0), "yaw": 0.12, "pitch": 0.05, "pole": Vector3(-1.0, -0.4, -0.2), "lh": Vector3(0.32, 1.15, 0.35)}
 const BLOCK_2H := {"g": Vector3(-0.28, 1.55, 0.62), "d": Vector3(1.0, 0.42, 0.1), "e": Vector3(0.0, 0.35, 1.0), "yaw": 0.1, "pitch": 0.05, "pole": Vector3(-1.0, -0.6, -0.2)}
 
-## Locomoção com a arma em guarda: pernas/quadril da animação original.
-const LOCO := ["Walking_A", "Walking_Backwards", "Walking_Strafe_Left", "Walking_Strafe_Right",
-	"Running_A", "Running_Strafe_Left", "Running_Strafe_Right"]
+## Locomoção procedural com a arma em guarda: passos feitos por IK das pernas.
+## v = velocidade (m/s) com a animação em velocidade 1 (casa com kay_character),
+## t = duração do ciclo, duty = fração do ciclo com o pé no chão,
+## dir = direção do movimento (+Z frente, -X direita), h = altura do passo,
+## drop = quanto o quadril desce, bob = sobe-desce, lean = inclinação do tronco.
+const GAITS := {
+	"Walking_A": {"v": 2.3, "t": 0.66, "duty": 0.56, "dir": Vector3(0, 0, 1), "h": 0.1, "drop": 0.05, "bob": 0.022, "lean": 0.06, "sway": 0.1},
+	"Walking_Backwards": {"v": 2.2, "t": 0.7, "duty": 0.58, "dir": Vector3(0, 0, -1), "h": 0.08, "drop": 0.06, "bob": 0.02, "lean": -0.03, "sway": 0.08},
+	"Walking_Strafe_Left": {"v": 2.4, "t": 0.62, "duty": 0.55, "dir": Vector3(1, 0, 0), "h": 0.08, "drop": 0.07, "bob": 0.018, "lean": 0.0, "sway": 0.0},
+	"Walking_Strafe_Right": {"v": 2.4, "t": 0.62, "duty": 0.55, "dir": Vector3(-1, 0, 0), "h": 0.08, "drop": 0.07, "bob": 0.018, "lean": 0.0, "sway": 0.0},
+	"Running_A": {"v": 6.0, "t": 0.6, "duty": 0.34, "dir": Vector3(0, 0, 1), "h": 0.26, "drop": 0.13, "bob": 0.05, "lean": 0.22, "sway": 0.16},
+	"Running_Strafe_Left": {"v": 4.5, "t": 0.56, "duty": 0.4, "dir": Vector3(1, 0, 0), "h": 0.16, "drop": 0.1, "bob": 0.035, "lean": 0.04, "sway": 0.0},
+	"Running_Strafe_Right": {"v": 4.5, "t": 0.56, "duty": 0.4, "dir": Vector3(-1, 0, 0), "h": 0.16, "drop": 0.1, "bob": 0.035, "lean": 0.04, "sway": 0.0},
+}
+const FOOT_X := 0.17   # afastamento lateral dos pés (unidades do esqueleto)
 
 var sk: Skeleton3D
 var ap: AnimationPlayer
@@ -128,9 +140,9 @@ func _run() -> void:
 			a.add_marker("release_end", 0.62)
 			lib.add_animation("M_" + name + sfx, a)
 		# locomoção com a arma em guarda
-		for loco in LOCO:
-			var la: Animation = base.get_animation(loco)
-			lib.add_animation("M_" + loco + sfx, _bake(loco, la.length, true, _const.bind(guard), two))
+		for loco in GAITS:
+			var gp: Dictionary = GAITS[loco]
+			lib.add_animation("M_" + loco + sfx, _bake(stance, float(gp["t"]), true, _const.bind(guard), two, gp))
 	if OS.has_environment("MDEBUG"):
 		ap.add_animation_library("m", lib)
 		for an in ["m/M_Guard_1H", "m/M_Guard_2H", "m/M_Block_2H"]:
@@ -218,7 +230,7 @@ func _wq(k: Dictionary) -> Quaternion:
 
 ## Gera uma animação: a cada quadro pega a pose do corpo de `body_anim`
 ## e coloca os braços conforme `pose_at(t)` (t de 0 a 1).
-func _bake(body_anim: String, length: float, loop: bool, pose_at: Callable, two: bool) -> Animation:
+func _bake(body_anim: String, length: float, loop: bool, pose_at: Callable, two: bool, gait := {}) -> Animation:
 	var n := sk.get_bone_count()
 	var out := Animation.new()
 	out.length = length
@@ -239,6 +251,11 @@ func _bake(body_anim: String, length: float, loop: bool, pose_at: Callable, two:
 		var time := minf(length, f / FPS)
 		_load_pose(body_anim, fmod(time, body_len) if loop else 0.0)
 		var k: Dictionary = pose_at.call(time / length)
+		if not gait.is_empty():
+			k = k.duplicate()
+			var lean := _gait(gait, time / length)
+			k["pitch"] = float(k.get("pitch", 0.0)) + lean.x
+			k["yaw"] = float(k.get("yaw", 0.0)) + lean.y
 		_apply_pose(k, two)
 		for i in n:
 			var p: int = parents[i]
@@ -348,3 +365,70 @@ func _arm(side: String, grip: Vector3, wb: Basis, wep: Transform3D, pole: Vector
 	_rotate_tree(lo, Quaternion(cur, (hand - elbow).normalized()))
 	if orient:
 		_rotate_tree(pa, palm_q * (g[pa] as Quaternion).inverse())
+
+
+# ---------------------------------------------------------------- Passos
+
+## Põe quadril e pernas na fase `u` (0..1) do ciclo de passos. Devolve
+## (inclinação, giro) extras para o tronco.
+func _gait(gp: Dictionary, u: float) -> Vector2:
+	var pel := sk.find_bone("pelvis")
+	var dir: Vector3 = gp["dir"]
+	var duty: float = gp["duty"]
+	var t: float = gp["t"]
+	var amp := float(gp["v"]) * duty * t * 0.5 / BlockyBody.S   # meia passada (unidades do esqueleto)
+	var rest_y := sk.get_bone_global_rest(pel).origin.y
+	# quadril: desce um pouco e sobe-desce duas vezes por ciclo
+	var bob := float(gp["bob"]) * cos(4.0 * PI * (u - duty * 0.5))
+	hips = Vector3(0, rest_y - float(gp["drop"]) + bob, 0)
+	var sway := float(gp["sway"]) * sin(TAU * u)
+	var pel_rot := Quaternion(Vector3.UP, sway) * sk.get_bone_global_rest(pel).basis.get_rotation_quaternion()
+	g[pel] = pel_rot
+	var ankle_y := sk.get_bone_global_rest(sk.find_bone("foot_L")).origin.y
+	for side in ["L", "R"]:
+		var phase := fposmod(u + (0.0 if side == "L" else 0.5), 1.0)
+		var s := 0.0
+		var lift := 0.0
+		var pitch := 0.0
+		if phase < duty:
+			s = lerpf(amp, -amp, phase / duty)                 # pé no chão, indo para trás
+		else:
+			var w := (phase - duty) / (1.0 - duty)            # pé no ar, voltando à frente
+			var e := w * w * (3.0 - 2.0 * w)
+			s = lerpf(-amp, amp, e)
+			lift = float(gp["h"]) * sin(PI * w)
+			pitch = 0.5 * sin(PI * minf(1.0, w * 1.6)) * (1.0 if dir.z >= 0.0 else -0.4)
+		var base := Vector3(FOOT_X * (1.0 if side == "L" else -1.0), ankle_y + lift, 0.02)
+		var target := base + dir * s
+		_leg(side, target, pitch)
+	# o tronco gira ao contrário do quadril e inclina no sentido do movimento
+	return Vector2(float(gp["lean"]) * (1.0 if dir.z >= 0.0 else 1.0), -sway * 0.8)
+
+
+## IK da perna: tornozelo em `target`, joelho para a frente, pé reto.
+func _leg(side: String, target: Vector3, foot_pitch: float) -> void:
+	var up := sk.find_bone("leg_upper_" + side)
+	var lo := sk.find_bone("leg_lower_" + side)
+	var ft := sk.find_bone("foot_" + side)
+	var a := _pos(up)
+	var l1 := sk.get_bone_rest(lo).origin.length()
+	var l2 := sk.get_bone_rest(ft).origin.length()
+	var to_t := target - a
+	var d := clampf(to_t.length(), 0.05, (l1 + l2) * 0.999)
+	var u := to_t.normalized()
+	var pole := Vector3(0.12 * (1.0 if side == "L" else -1.0), 0.0, 1.0)
+	var v := (pole - u * pole.dot(u)).normalized()
+	var cos_a := clampf((l1 * l1 + d * d - l2 * l2) / (2.0 * l1 * d), -1.0, 1.0)
+	var knee := a + u * (l1 * cos_a) + v * (l1 * sqrt(1.0 - cos_a * cos_a))
+	var ankle := a + u * d
+	# coxa e canela: base de descanso girada pelo menor arco até a direção nova
+	var thigh_rest := sk.get_bone_global_rest(up).basis.get_rotation_quaternion()
+	g[up] = Quaternion(thigh_rest * Vector3.UP, (knee - a).normalized()) * thigh_rest
+	var shin_rest := sk.get_bone_global_rest(lo).basis.get_rotation_quaternion()
+	g[lo] = Quaternion(shin_rest * Vector3.UP, (ankle - knee).normalized()) * shin_rest
+	# pé reto (com a ponta para baixo ao sair do chão) e dedos
+	var foot_rest := sk.get_bone_global_rest(ft).basis.get_rotation_quaternion()
+	g[ft] = Quaternion(Vector3.RIGHT, foot_pitch) * foot_rest
+	for i in sk.get_bone_count():
+		if parents[i] == ft:
+			g[i] = (g[ft] as Quaternion) * sk.get_bone_rest(i).basis.get_rotation_quaternion()

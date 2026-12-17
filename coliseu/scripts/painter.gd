@@ -100,6 +100,20 @@ static func paint(img: Image, rc: Rect2i, face: String, slot: String, style: Arr
 				var x := _rng.randi_range(0, w - 1)
 				var y := _rng.randi_range(0, h - 1)
 				_vline(x, y, mini(h - 1, y + 2), c1.darkened(0.3))
+		"vambrace":
+			# braçal liso: aresta clara ao longo do braço, bordas e rebites
+			_fill(c1, 0.03)
+			if w >= h:
+				_rows(0, 0, c1.darkened(0.3))
+				_rows(h - 1, h - 1, c1.darkened(0.4))
+				_rows(h / 2, h / 2, c1.lightened(0.28))
+				for y in [2, h - 3]:
+					_px(1, y, c1.lightened(0.45))
+					_px(w - 2, y, c1.lightened(0.45))
+			else:
+				_vline(0, 0, h - 1, c1.darkened(0.3))
+				_vline(w - 1, 0, h - 1, c1.darkened(0.4))
+				_vline(w / 2, 0, h - 1, c1.lightened(0.28))
 		# ---- armas
 		"blade", "blade_tip":
 			_fill(c1, 0.025)
