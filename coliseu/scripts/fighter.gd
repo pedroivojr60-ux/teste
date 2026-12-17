@@ -441,7 +441,8 @@ func _attack_start_pose() -> Transform3D:
 		Atk.SLASH:
 			return _pose(Vector3(0.3 * slash_dir + 0.05, 1.3, -0.1), -85.0, slash_dir * -110.0, 0.0)
 		Atk.OVERHEAD:
-			return _pose(Vector3(0.15, 1.62, -0.05), 35.0, 0.0, 0.0)
+			# arma erguida acima do ombro direito, sem passar por cima da câmera
+			return _pose(Vector3(0.4, 1.68, -0.28), 18.0, 0.0, -28.0)
 		Atk.STAB:
 			return _pose(Vector3(0.25, 1.2, 0.05), -90.0, 6.0, 0.0)
 	return idle_pose()
@@ -452,7 +453,7 @@ func _release_pose(p: float) -> Transform3D:
 		Atk.SLASH:
 			return _pose(Vector3(0.05, 1.25, -0.3), -85.0, _sweep_angle(p), 0.0)
 		Atk.OVERHEAD:
-			return _pose(Vector3(0.15, 1.62, -0.05).lerp(Vector3(0.1, 1.2, -0.55), p), lerpf(35.0, -110.0, p), 0.0, 0.0)
+			return _pose(Vector3(0.4, 1.68, -0.28).lerp(Vector3(0.1, 1.2, -0.55), p), lerpf(18.0, -110.0, p), 0.0, lerpf(-28.0, 0.0, p))
 		Atk.STAB:
 			return _pose(Vector3(0.25, 1.2, 0.05).lerp(Vector3(0.05, 1.3, -0.85), p), -90.0, 6.0, 0.0)
 	return idle_pose()

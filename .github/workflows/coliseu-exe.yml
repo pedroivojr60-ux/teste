@@ -1,0 +1,44 @@
+# Gera o executável do Coliseu para Windows a cada envio.
+# O arquivo fica em: aba "Actions" do GitHub > execução mais recente >
+# "Artifacts" > Coliseu-Windows (um .zip com o Coliseu.exe).
+name: Coliseu - gerar executável
+
+on:
+  push:
+    paths:
+      - "coliseu/**"
+      - ".github/workflows/coliseu-exe.yml"
+  workflow_dispatch:
+
+jobs:
+  windows:
+    runs-on: ubuntu-latest
+    env:
+      GODOT: "4.6"
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Baixar o Godot e os modelos de exportação
+        run: |
+          base="https://github.com/godotengine/godot/releases/download/${GODOT}-stable"
+          wget -q "$base/Godot_v${GODOT}-stable_linux.x86_64.zip"
+          wget -q "$base/Godot_v${GODOT}-stable_export_templates.tpz"
+          unzip -q "Godot_v${GODOT}-stable_linux.x86_64.zip"
+          unzip -q "Godot_v${GODOT}-stable_export_templates.tpz"
+          dest="$HOME/.local/share/godot/export_templates/${GODOT}.stable"
+          mkdir -p "$dest"
+          mv templates/* "$dest/"
+
+      - name: Exportar para Windows
+        run: |
+          G="./Godot_v${GODOT}-stable_linux.x86_64"
+          mkdir -p coliseu/build
+          timeout 600 "$G" --headless --path coliseu --import || true
+          "$G" --headless --path coliseu --export-release "Windows Desktop" build/Coliseu.exe
+          ls -la coliseu/build
+          test -f coliseu/build/Coliseu.exe
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Coliseu-Windows
+          path: coliseu/build/
