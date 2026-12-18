@@ -408,6 +408,7 @@ func animate(f: Fighter, delta: float) -> void:
 	ap.speed_scale = sp * f.anim_rate
 	ap.advance(delta)
 	ap.speed_scale = sp
+	_apply_crossfade(f, delta)
 	_overlay_legs(f, delta)
 	_dynamic_lean(f, delta)
 	_look_at_target(f, delta)
@@ -652,7 +653,13 @@ func _animate(f: Fighter, delta: float) -> void:
 					seg = tm["len"] - tm["end"]
 			var spd := clampf(seg / maxf(f.state_duration, 0.05), 0.15, 4.0)
 			var restart := f.state == Fighter.State.WINDUP and (st != _last_state or _last_attack != f.attack)
-			if restart:
+			if restart and _last_state == Fighter.State.RECOVERY:
+				# golpe encadeado: sai da pose atual (meio da recuperação) em vez de
+				# pular para o início da preparação. Termina bem antes do golpe,
+				# então a lâmina usada no acerto (RELEASE) não muda.
+				_capture_crossfade(minf(0.18, f.state_duration * 0.55))
+				_play(anim, 0.0, spd, true)
+			elif restart:
 				_play(anim, 0.08, spd, true)
 			else:
 				_play(anim, 0.08, spd)
@@ -678,6 +685,60 @@ func _animate(f: Fighter, delta: float) -> void:
 				_locomotion(f)
 				_snap = false
 	_last_state = st
+
+
+# ---------------------------------------------------------------- Transição por "foto"
+# O AnimationPlayer não faz transição ao reiniciar a mesma animação, e 0,08 s
+# a partir do meio da recuperação é curto demais: a arma "teleportava".
+# Aqui guardamos a pose atual do esqueleto e a misturamos com a animação nova.
+var _xf_rot: Array[Quaternion] = []
+var _xf_prev: Array[Quaternion] = []   # rotação da animação nova no quadro anterior
+var _xf_pelvis := Vector3.ZERO
+var _xf_t := 0.0
+var _xf_dur := 0.0
+
+
+func _capture_crossfade(duration: float) -> void:
+	var n := skeleton.get_bone_count()
+	_xf_rot.resize(n)
+	for i in n:
+		_xf_rot[i] = skeleton.get_bone_pose_rotation(i)
+	var pel := skeleton.find_bone("pelvis")
+	_xf_pelvis = skeleton.get_bone_pose_position(pel) if pel >= 0 else Vector3.ZERO
+	_xf_prev.clear()
+	_xf_t = 0.0
+	_xf_dur = duration
+
+
+func _apply_crossfade(f: Fighter, delta: float) -> void:
+	if _xf_dur <= 0.0:
+		return
+	if f.state != Fighter.State.WINDUP:
+		_xf_dur = 0.0   # golpe interrompido (defesa, atordoado, morte): a outra animação assume
+		return
+	_xf_t += delta
+	var k := clampf(_xf_t / _xf_dur, 0.0, 1.0)
+	var w := 1.0 - k * k * (3.0 - 2.0 * k)   # peso da pose antiga: 1 -> 0, suave nas pontas
+	# o caminho de cada osso é escolhido no primeiro quadro e mantido (slerpni):
+	# com slerp, um osso que passa de 180° de diferença trocava de lado no meio
+	var first := _xf_prev.is_empty()
+	var n := mini(_xf_rot.size(), skeleton.get_bone_count())
+	if first:
+		_xf_prev.resize(n)
+	for i in n:
+		var q := skeleton.get_bone_pose_rotation(i)
+		if first:
+			if _xf_rot[i].dot(q) < 0.0:
+				_xf_rot[i] = -_xf_rot[i]
+		elif q.dot(_xf_prev[i]) < 0.0:
+			q = -q
+		_xf_prev[i] = q
+		skeleton.set_bone_pose_rotation(i, _xf_rot[i].slerpni(q, 1.0 - w))
+	var pel := skeleton.find_bone("pelvis")
+	if pel >= 0:
+		skeleton.set_bone_pose_position(pel, skeleton.get_bone_pose_position(pel).lerp(_xf_pelvis, w))
+	if k >= 1.0:
+		_xf_dur = 0.0
 
 
 func _locomotion(f: Fighter) -> void:
