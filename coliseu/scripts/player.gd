@@ -14,6 +14,7 @@ var trail: WeaponTrail
 var fp_tip := 1.0
 var gauntlets: Array[Node3D] = []
 var forearms: Array[Node3D] = []
+var uppers: Array[Node3D] = []
 ## Cotovelos (espaço do corpo, como a pose da mão): o antebraço sempre aponta para eles.
 ## Cotovelos (espaço do viewmodel): abaixo da tela, um de cada lado, para os
 ## braços entrarem pelos cantos como em Mordhau/Chivalry.
@@ -85,6 +86,10 @@ func _ready() -> void:
 		f.add_child(BlockyBody.fp_forearm(PLAYER_KIND))
 		viewmodel.add_child(f)
 		forearms.append(f)
+		var u := Node3D.new()
+		u.add_child(BlockyBody.fp_upperarm(PLAYER_KIND))
+		viewmodel.add_child(u)
+		uppers.append(u)
 	# perna do chute: fica escondida abaixo da tela e só aparece ao chutar
 	fp_leg = Node3D.new()
 	fp_leg.add_child(BlockyBody.fp_leg(PLAYER_KIND))
@@ -117,6 +122,7 @@ func _on_weapon_changed() -> void:
 	if gauntlets.size() > 1:
 		gauntlets[1].visible = two
 		forearms[1].visible = two
+		uppers[1].visible = two
 	Game.set_layers(weapon_node, 4)
 	if model:
 		model.set_weapon(weapon)
@@ -272,26 +278,56 @@ func _update_visuals(delta: float) -> void:
 	camera.v_offset = randf_range(-1.0, 1.0) * shake * 0.08
 
 
+## Braços da 1ª pessoa como articulação de verdade (dois ossos): do ombro,
+## fora da tela, ao pulso que segura a arma; o cotovelo dobra para fora e
+## para baixo, então o antebraço não estica nem os braços se cruzam.
+const SHOULDERS := [Vector3(0.5, 1.2, 0.5), Vector3(-0.55, 1.2, 0.5)]
+const UPPER_LEN := 0.66
+const FORE_LEN := 0.62
+const UPPER_MESH := 0.4
+
+
 func _update_forearms() -> void:
 	var inv := viewmodel.global_transform.affine_inverse()
 	var wrists: Array[Vector3] = []
 	for g in gauntlets:
 		wrists.append(inv * (g.global_transform * WRIST))
-	# a mão mais à direita usa o cotovelo direito (braços não se cruzam)
+	# a mão mais à direita usa o ombro direito (braços não se cruzam)
 	var right := 0 if wrists.size() < 2 or not gauntlets[1].visible or wrists[0].x >= wrists[1].x else 1
 	for k in forearms.size():
-		var f := forearms[k]
+		var side := 1.0 if k == right else -1.0
+		var sh: Vector3 = SHOULDERS[0 if k == right else 1]
 		var wrist := wrists[k]
-		# o cotovelo acompanha um pouco a mão (braço não é de pau)
-		var hp := hand.transform.origin
-		var elbow: Vector3 = ELBOWS[0 if k == right else 1] + Vector3((hp.x - 0.28) * 0.5, (hp.y - 1.1) * 0.55, (hp.z + 0.35) * 0.3)
-		var dir := elbow - wrist
-		if dir.length() < 0.01:
+		var sw := wrist - sh
+		var d := sw.length()
+		if d < 0.01:
 			continue
-		var up := Vector3.UP if absf(dir.normalized().y) < 0.95 else Vector3.FORWARD
-		# o antebraço estica/encolhe um pouco para chegar ao cotovelo
-		var stretch := clampf(dir.length() / FOREARM_LEN, 0.8, 1.38)
-		f.transform = Transform3D(Basis.looking_at(dir, up) * Basis.from_scale(Vector3(1, 1, stretch)), wrist)
+		var n := sw / d
+		var lu := UPPER_LEN
+		var lf := FORE_LEN
+		# longe demais: os dois ossos esticam um pouco (como todo jogo em 1ª pessoa)
+		var reach := lu + lf
+		if d > reach * 0.98:
+			var k2 := d / (reach * 0.98)
+			lu *= k2
+			lf *= k2
+		var a := (lu * lu - lf * lf + d * d) / (2.0 * d)
+		var hh := sqrt(maxf(lu * lu - a * a, 0.0))
+		# o cotovelo aponta para fora e para baixo
+		var pole := Vector3(side, -1.2, 0.2)
+		var perp := (pole - n * pole.dot(n))
+		if perp.length() < 0.001:
+			perp = Vector3.DOWN
+		perp = perp.normalized()
+		var elbow := sh + n * a + perp * hh
+		var f := forearms[k]
+		var fd := elbow - wrist
+		var up := Vector3.UP if absf(fd.normalized().y) < 0.95 else Vector3.FORWARD
+		f.transform = Transform3D(Basis.looking_at(fd, up) * Basis.from_scale(Vector3(1, 1, fd.length() / FOREARM_LEN)), wrist)
+		var u := uppers[k]
+		var ud := sh - elbow
+		var up2 := Vector3.UP if absf(ud.normalized().y) < 0.95 else Vector3.FORWARD
+		u.transform = Transform3D(Basis.looking_at(ud, up2) * Basis.from_scale(Vector3(1, 1, ud.length() / UPPER_MESH)), elbow)
 
 
 ## Perna do chute em 1ª pessoa: o joelho sobe, a sola empurra para a frente

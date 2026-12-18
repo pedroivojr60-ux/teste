@@ -598,7 +598,7 @@ func weapon_pose() -> Transform3D:
 		return back
 	if blocking:
 		# defesa: arma erguida à direita, lâmina inclinada para a esquerda
-		return _pose(Vector3(0.36, 1.5, -0.52), -6.0, -12.0, 64.0)
+		return _pose(Vector3(0.36, 1.46, -0.42), -6.0, -12.0, 64.0)
 	var p := progress()
 	var sm := smoothstep(0.0, 1.0, p)
 	match state:

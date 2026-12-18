@@ -322,3 +322,13 @@ static func fp_leg(kind: String) -> MeshInstance3D:
 		es.append(BlockMesh.box(Vector3(0.155, 0.1, 0.1), Vector3(0, 0.0, -0.035), shin, "knee"))
 	return BlockMesh.build(es, PX_M * 4.0, o, rng)
 
+
+## Braço (ombro ao cotovelo) da primeira pessoa: cotovelo na origem, ombro em -Z.
+static func fp_upperarm(kind: String) -> MeshInstance3D:
+	var o: Dictionary = OUTFITS.get(kind, OUTFITS["cavaleiro"])
+	var rng := RandomNumberGenerator.new()
+	rng.seed = hash(kind + "fpu")
+	var ua: Array = o.get("upper_arm", ["skin"])
+	var es := [BlockMesh.box(Vector3(0.1, 0.095, 0.4), Vector3(0, 0, -0.2), ua, "upper_arm")]
+	return BlockMesh.build(es, PX_M * 4.0, o, rng)
+
