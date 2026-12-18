@@ -254,6 +254,18 @@ func _current_target() -> Fighter:
 	return Game.player as Fighter
 
 
+var look_override := Vector3.INF   # para testes
+
+
+func look_point() -> Vector3:
+	if look_override != Vector3.INF:
+		return look_override
+	var t := _current_target()
+	if t == null or not is_instance_valid(t) or t.is_dead():
+		return Vector3.INF
+	return t.global_position + Vector3(0, 1.55, 0)
+
+
 func _get_wish_dir() -> Vector3:
 	return wish
 

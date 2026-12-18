@@ -707,6 +707,11 @@ func _get_wish_dir() -> Vector3:
 	return Vector3.ZERO
 
 
+## Ponto para onde a cabeça olha (Vector3.INF = nenhum).
+func look_point() -> Vector3:
+	return Vector3.INF
+
+
 func _wants_sprint() -> bool:
 	return false
 

@@ -14,6 +14,7 @@ func _ready() -> void:
 	var view := "side"
 	var spin := 0.0
 	var feint_t := -1.0
+	var look := Vector3.INF
 	for arg in OS.get_cmdline_user_args():
 		if arg.begins_with("--out="):
 			out_dir = arg.substr(6)
@@ -28,6 +29,9 @@ func _ready() -> void:
 			fname = arg.substr(7)
 		elif arg.begins_with("--spin="):
 			spin = float(arg.substr(7))
+		elif arg.begins_with("--look="):
+			var q := arg.substr(7).split(",")
+			look = Vector3(float(q[0]), float(q[1]), float(q[2]))
 		elif arg.begins_with("--feint="):
 			feint_t = float(arg.substr(8))
 		elif arg.begins_with("--view="):
@@ -62,6 +66,10 @@ func _ready() -> void:
 	for i in bots.size():
 		var b: Bot = bots[i]
 		b.model.spawn_rise(0.0)
+		if look != Vector3.INF:
+			# alvos diferentes por boneco: gira o ponto em volta dele
+			var ang := (i - 2.5) * 0.35
+			b.look_override = b.global_position + Basis(Vector3.UP, ang) * look
 		b.velocity = vel
 		var t := 0.0
 		# meio segundo andando, depois o golpe

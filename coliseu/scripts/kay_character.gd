@@ -410,6 +410,7 @@ func animate(f: Fighter, delta: float) -> void:
 	ap.speed_scale = sp
 	_overlay_legs(f, delta)
 	_dynamic_lean(f, delta)
+	_look_at_target(f, delta)
 
 
 # ---------------------------------------------------------------- Pernas em camada
@@ -422,6 +423,40 @@ var _pelvis := -1
 var _loco_w := 0.0
 var _loco_time := 0.0
 var _loco_tracks := {}   # nome da animação -> {osso: trilha}
+
+
+var _look := Vector2.ZERO       # (giro, inclinação) atuais da cabeça
+var _head_bone := -2
+
+
+## A cabeça acompanha o alvo (só a cabeça: o tronco e a arma seguem a
+## animação, para não mudar onde o golpe acerta).
+func _look_at_target(f: Fighter, delta: float) -> void:
+	if _head_bone == -2:
+		_head_bone = skeleton.find_bone("head")
+	if _head_bone < 0:
+		return
+	var want := Vector2.ZERO
+	var lp := f.look_point()
+	if lp != Vector3.INF and not f.is_dead() and f.state != Fighter.State.STAGGER:
+		var head_pos := skeleton.global_transform * skeleton.get_bone_global_pose(_head_bone).origin
+		var rel := f.global_transform.basis.inverse() * (lp - head_pos)
+		var flat := Vector2(rel.x, rel.z).length()
+		if flat > 0.3:
+			want.x = clampf(atan2(-rel.x, -rel.z), -1.0, 1.0)
+			want.y = clampf(atan2(rel.y, flat), -0.45, 0.45)
+	_look = _look.lerp(want, minf(1.0, delta * 6.0))
+	if _look.length() < 0.005:
+		return
+	var sk_inv := skeleton.global_transform.basis.inverse()
+	var up_s := (sk_inv * Vector3.UP).normalized()
+	var right_s := (sk_inv * f.global_transform.basis.x).normalized()
+	var gp := skeleton.get_bone_global_pose(_head_bone)
+	var q := Quaternion(up_s, _look.x) * Quaternion(right_s, _look.y)
+	var new_b := Basis(q) * gp.basis
+	var parent := skeleton.get_bone_parent(_head_bone)
+	var pb := skeleton.get_bone_global_pose(parent).basis if parent >= 0 else Basis()
+	skeleton.set_bone_pose_rotation(_head_bone, (pb.inverse() * new_b).get_rotation_quaternion())
 
 
 var _lean_v := Vector3.ZERO     # velocidade local suavizada (para a aceleração)
