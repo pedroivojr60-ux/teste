@@ -269,7 +269,7 @@ func play_sfx(sound: String, pos: Vector3, volume_db := 0.0, pitch_jitter := 0.1
 	if world == null or not sounds.has(sound):
 		return
 	var a := AudioStreamPlayer3D.new()
-	a.stream = sounds[sound]
+	a.stream = _pick(sounds[sound])
 	a.volume_db = volume_db
 	a.unit_size = 6.0
 	a.pitch_scale = 1.0 + randf_range(-pitch_jitter, pitch_jitter)
@@ -283,7 +283,7 @@ func play_ui(sound: String, volume_db := 0.0) -> void:
 	if not sounds.has(sound):
 		return
 	var a := AudioStreamPlayer.new()
-	a.stream = sounds[sound]
+	a.stream = _pick(sounds[sound])
 	a.volume_db = volume_db
 	add_child(a)
 	a.play()
@@ -291,16 +291,46 @@ func play_ui(sound: String, volume_db := 0.0) -> void:
 
 
 # ---------------------------------------------------------------- Sons
-# Todos os sons são sintetizados aqui, sem arquivos de áudio. Depois dá
-# para trocar por gravações de verdade só mudando o dicionário "sounds".
+# Impactos, cortes e passos são gravações (Kenney, CC0, em assets/sons);
+# vento dos golpes, torcida e trombeta continuam sintetizados aqui.
+# Cada som pode ter várias versões: uma é sorteada a cada vez.
+
+func _pick(v: Variant) -> AudioStream:
+	if v is Array:
+		return v[randi() % v.size()]
+	return v
+
+
+## Carrega as versões numeradas (nome_000.ogg, nome_001.ogg...) de um som.
+func _bank(names: Array) -> Array:
+	var out := []
+	for n in names:
+		var single := "res://assets/sons/%s.ogg" % n
+		if ResourceLoader.exists(single):
+			out.append(load(single))
+		for i in 6:
+			var path := "res://assets/sons/%s_%03d.ogg" % [n, i]
+			if ResourceLoader.exists(path):
+				out.append(load(path))
+	return out
+
+
+func _real(names: Array, fallback: Variant) -> Variant:
+	var b := _bank(names)
+	return b if not b.is_empty() else fallback
 
 func _build_sounds() -> void:
 	sounds["whoosh"] = _wav(_synth_whoosh(0.3))
 	sounds["whoosh_heavy"] = _wav(_synth_whoosh(0.42, 0.6))
-	sounds["hit"] = _wav(_synth_hit(0.28))
-	sounds["clang"] = _wav(_synth_clang(0.7, 1.0, 7.0))
-	sounds["parry"] = _wav(_synth_clang(0.9, 1.35, 4.5))
-	sounds["kick"] = _wav(_synth_hit(0.2, 0.6))
+	sounds["hit"] = _real(["impact_punch_heavy"], _wav(_synth_hit(0.28)))
+	sounds["slice"] = _real(["knife_slice", "knife_slice_2", "chop"], _wav(_synth_hit(0.2)))
+	sounds["bonk"] = _real(["impact_plate_heavy", "impact_soft_heavy"], _wav(_synth_hit(0.3, 0.6)))
+	sounds["clang"] = _real(["impact_metal_heavy", "impact_metal_medium"], _wav(_synth_clang(0.7, 1.0, 7.0)))
+	sounds["parry"] = _real(["impact_bell_heavy"], _wav(_synth_clang(0.9, 1.35, 4.5)))
+	sounds["kick"] = _real(["impact_punch_medium"], _wav(_synth_hit(0.2, 0.6)))
+	sounds["step"] = _real(["footstep_snow", "footstep_grass"], null)
+	if sounds["step"] == null:
+		sounds.erase("step")
 	sounds["cheer"] = _wav(_synth_crowd(2.8, true))
 	sounds["crowd_loop"] = _wav(_synth_crowd(6.0, false), true)
 	sounds["horn"] = _wav(_synth_horn(1.6))

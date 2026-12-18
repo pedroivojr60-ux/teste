@@ -9,6 +9,7 @@ func _ready() -> void:
 	var weapon := 0
 	var atk := 1
 	var fname := "fp"
+	var do_feint := false
 	for arg in OS.get_cmdline_user_args():
 		if arg.begins_with("--out="):
 			out_dir = arg.substr(6)
@@ -16,6 +17,8 @@ func _ready() -> void:
 			weapon = int(arg.substr(9))
 		elif arg.begins_with("--atk="):
 			atk = int(arg.substr(6))
+		elif arg == "--feint":
+			do_feint = true
 		elif arg.begins_with("--name="):
 			fname = arg.substr(7)
 	seed(3)
@@ -39,6 +42,11 @@ func _ready() -> void:
 	await get_tree().create_timer(1.0).timeout
 	var total: float = float(p.weapon["windup"]) + float(p.weapon["release"]) + float(p.weapon["recovery"])
 	var fracs := [0.0, 0.3, 0.55, 0.68, 0.8, 0.95]
+	var feint_at := -1.0
+	if do_feint:
+		feint_at = float(p.weapon["windup"]) * 0.55
+		var w := feint_at
+		fracs = [w * 0.9 / total, (w + 0.04) / total, (w + 0.1) / total, (w + 0.16) / total, (w + 0.24) / total, (w + 0.45) / total]
 	p.try_attack(atk)
 	var gt := 0.0
 	for i in fracs.size():
@@ -46,6 +54,9 @@ func _ready() -> void:
 		while gt < want:
 			await get_tree().physics_frame
 			gt += 1.0 / Engine.physics_ticks_per_second
+			if feint_at >= 0.0 and gt >= feint_at:
+				print("finta: ", p.feint())
+				feint_at = -1.0
 		# para o tempo e deixa a arma (que segue a pose com atraso) assentar como no jogo
 		get_tree().paused = false
 		await RenderingServer.frame_post_draw

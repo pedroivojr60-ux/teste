@@ -4,7 +4,7 @@ extends Node3D
 ## alvo (impacto) ou atravessa (lâmina).
 ## Uso: ... res://tools/impacttest.tscn -- --out=DIR --atk=0..2 --weapon=N --name=arquivo
 const DT := 1.0 / 60.0
-const TIMES := [0.0, 0.25, 0.45, 0.6, 0.8, 1.05]
+var TIMES := [0.0, 0.25, 0.45, 0.6, 0.8, 1.05]
 
 func _ready() -> void:
 	var out_dir := "user://screenshots"
@@ -12,6 +12,10 @@ func _ready() -> void:
 	var weapon := 0
 	var fname := "impacto"
 	for arg in OS.get_cmdline_user_args():
+		if arg.begins_with("--times="):
+			TIMES = []
+			for x in arg.substr(8).split(","):
+				TIMES.append(float(x))
 		if arg.begins_with("--out="):
 			out_dir = arg.substr(6)
 		elif arg.begins_with("--atk="):

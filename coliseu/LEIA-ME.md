@@ -62,3 +62,5 @@ Mais detalhes do design em [GDD.md](GDD.md).
 - **Animações:** baseadas nos pacotes *KayKit Character Pack: Adventurers* e *Skeletons*, de Kay Lousberg
   (kaylousberg.com), licença CC0. Foram transferidas para o esqueleto humano com `tools/retarget.gd`.
 - **Coliseu, armas e manoplas:** modelados por código no Blender (`tools/blender/coliseu.py` e `tools/blender/weapons.py`).
+- **Sons:** impactos, cortes e passos dos pacotes *Impact Sounds* e *RPG Audio*, de Kenney (kenney.nl),
+  licença CC0 (`assets/sons/`). Vento dos golpes, torcida e trombeta são sintetizados em `scripts/game.gd`.

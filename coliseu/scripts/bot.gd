@@ -76,9 +76,10 @@ func _build_bar() -> void:
 	bar_root.add_child(bar_fill)
 	name_label = Label3D.new()
 	name_label.text = display_name
-	name_label.font_size = 40
+	name_label.font_size = 48
 	name_label.pixel_size = 0.0025
-	name_label.outline_size = 10
+	name_label.outline_size = 14
+	name_label.modulate = Color(1, 0.95, 0.85)
 	name_label.position = Vector3(0, 0.14, 0)
 	bar_root.add_child(name_label)
 
@@ -276,6 +277,31 @@ func _update_visuals(delta: float) -> void:
 		var cp := cam.global_position
 		var d := cp.distance_to(global_position)
 		bar_root.visible = d < 16.0 or health < max_health
+		# de longe a barra cresce um pouco para continuar legível
+		var sc := clampf(d / 6.0, 0.6, 2.0)
+		bar_root.scale = Vector3.ONE * sc
+		# se a barra de outro lutador mais perto da câmera cobre esta, sobe esta
+		var lift := 0.0
+		if bar_root.visible and not cam.is_position_behind(global_position):
+			var my_scr := cam.unproject_position(global_position + Vector3(0, 2.2, 0))
+			var px_per_m := cam.unproject_position(global_position + Vector3(0, 2.2, 0) + cam.global_basis.x).distance_to(my_scr)
+			for node in get_tree().get_nodes_in_group("fighters"):
+				var o := node as Bot
+				if o == null or o == self or o.is_dead() or not o.bar_root.visible:
+					continue
+				var od := cp.distance_to(o.global_position)
+				if od >= d or cam.is_position_behind(o.global_position):
+					continue
+				var o_scr := cam.unproject_position(o.bar_root.global_position)
+				var w := 0.8 * px_per_m * sc
+				var h := 0.32 * px_per_m * sc
+				if absf(o_scr.x - my_scr.x) < w and absf(o_scr.y - my_scr.y) < h:
+					lift = maxf(lift, (h - (o_scr.y - my_scr.y)) / maxf(px_per_m, 1.0))
+		bar_root.position.y = lerpf(bar_root.position.y, 2.2 + minf(lift, 1.2), minf(1.0, delta * 10.0))
+		# nome só para quem está perto ou na mira; os outros mostram só a barra
+		var aim := -cam.global_basis.z
+		var to := (global_position + Vector3(0, 1.4, 0) - cp).normalized()
+		name_label.visible = d < 9.0 or aim.dot(to) > 0.985
 		if cp.distance_to(bar_root.global_position) > 0.1:
 			bar_root.look_at(Vector3(cp.x, bar_root.global_position.y, cp.z), Vector3.UP, true)
 	var ratio := clampf(health / max_health, 0.0, 1.0)

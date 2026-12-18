@@ -329,6 +329,9 @@ func _attack_anim(atk: int, slash_dir: float) -> String:
 	return "Idle"
 
 
+var _snap := false
+
+
 func _play(anim: String, blend := -1.0, speed := 1.0, restart := false) -> void:
 	# andar/correr com a arma em guarda (versões próprias)
 	if G6_KINDS.has(kind) and ap.has_animation(_m(anim)):
@@ -336,7 +339,7 @@ func _play(anim: String, blend := -1.0, speed := 1.0, restart := false) -> void:
 	if not ap.has_animation(anim):
 		return
 	if anim != _anim or restart:
-		ap.play(anim, blend)
+		ap.play(anim, 0.07 if _snap else blend)
 		if restart:
 			ap.seek(0.0, true)
 		_anim = anim
@@ -441,7 +444,13 @@ func _dynamic_lean(f: Fighter, delta: float) -> void:
 		target.x = clampf(acc.z * 0.012, -0.12, 0.12)   # rotação x negativa = topo para a frente
 		# curva: giro × velocidade, inclina para dentro
 		target.y = clampf(_turn_rate * spd * 0.022, -0.16, 0.16) + clampf(acc.x * -0.008, -0.06, 0.06)
-	_lean = _lean.lerp(target, minf(1.0, delta * 7.0))
+	# finta: o corpo dá um "puxão" para trás e o ombro da arma recua
+	var since := f.clock - f.feint_clock
+	if since < 0.3:
+		var kf := sin(PI * since / 0.3)
+		target.x += 0.1 * kf
+		target.y += -0.06 * kf
+	_lean = _lean.lerp(target, minf(1.0, delta * (14.0 if since < 0.3 else 7.0)))
 	rotation = Vector3(_lean.x, 0.0, _lean.y)
 
 
@@ -517,7 +526,11 @@ func _loco_pick(f: Fighter) -> Array:
 		return []
 	if spd < 0.35:
 		# girando parado: passinhos laterais para os pés não escorregarem
-		if absf(_turn_rate) > 1.6 and not f.is_dead():
+		# golpeando: mantém a base firme do golpe (o corpo gira sobre os pés);
+		# só dá passinhos se o giro for muito rápido
+		var swinging := f.state == Fighter.State.WINDUP or f.state == Fighter.State.RELEASE
+		var turn_min := 4.5 if swinging else 1.6
+		if absf(_turn_rate) > turn_min and not f.is_dead():
 			var n2 := "Walking_Strafe_Left" if _turn_rate > 0.0 else "Walking_Strafe_Right"
 			return [_m(n2), clampf(absf(_turn_rate) / 3.0, 0.6, 1.5)]
 		return []
@@ -580,6 +593,12 @@ func _animate(f: Fighter, delta: float) -> void:
 			# arma de impacto: congela no corpo do alvo e volta à guarda sem continuação
 			if f.state_time < Fighter.IMPACT_HOLD:
 				ap.speed_scale = 0.0
+			elif ap.has_animation(_m("Rebound")):
+				# quica no alvo: a arma volta para trás e para cima e retorna à guarda
+				# (mesmo caminho do golpe defendido, sem cortar pela frente do corpo)
+				if _anim != _m("Rebound"):
+					var left := maxf(f.state_duration - f.state_time, 0.2)
+					_play(_m("Rebound"), 0.1, ap.get_animation(_m("Rebound")).length / left, true)
 			else:
 				_play(_m("Guard"), maxf(f.state_duration - f.state_time, 0.15) * 0.8, 1.0)
 		Fighter.State.RECOVERY when f.rebound and ap.has_animation(_m("Rebound")):
@@ -619,7 +638,10 @@ func _animate(f: Fighter, delta: float) -> void:
 			elif not (f.is_on_floor() or f.test_grounded):
 				_play("Jump_Idle", 0.2)
 			else:
+				# finta: volta à guarda bem rápido em vez da troca suave
+				_snap = st != _last_state and f.clock - f.feint_clock < 0.05
 				_locomotion(f)
+				_snap = false
 	_last_state = st
 
 

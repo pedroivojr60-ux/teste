@@ -3,7 +3,7 @@ extends Node3D
 ## golpeiam; cada um é congelado num instante diferente do golpe.
 ## Uso: ... res://tools/movetest.tscn -- --out=DIR --atk=0..3 --vel=x,z --weapon=N --name=arquivo
 const DT := 1.0 / 60.0
-const TIMES := [0.15, 0.3, 0.45, 0.6, 0.8, 1.0]
+var TIMES := [0.15, 0.3, 0.45, 0.6, 0.8, 1.0]
 
 func _ready() -> void:
 	var out_dir := "user://screenshots"
@@ -13,6 +13,7 @@ func _ready() -> void:
 	var fname := "movetest"
 	var view := "side"
 	var spin := 0.0
+	var feint_t := -1.0
 	for arg in OS.get_cmdline_user_args():
 		if arg.begins_with("--out="):
 			out_dir = arg.substr(6)
@@ -27,8 +28,12 @@ func _ready() -> void:
 			fname = arg.substr(7)
 		elif arg.begins_with("--spin="):
 			spin = float(arg.substr(7))
+		elif arg.begins_with("--feint="):
+			feint_t = float(arg.substr(8))
 		elif arg.begins_with("--view="):
 			view = arg.substr(7)
+	if feint_t >= 0.0:
+		TIMES = [feint_t - 0.02, feint_t + 0.04, feint_t + 0.09, feint_t + 0.15, feint_t + 0.22, feint_t + 0.4]
 	var env := WorldEnvironment.new()
 	env.environment = Environment.new()
 	env.environment.background_mode = Environment.BG_COLOR
@@ -69,6 +74,9 @@ func _ready() -> void:
 		t = 0.0
 		while t < TIMES[i]:
 			b.rotation.y += spin * DT
+			if feint_t >= 0.0 and t <= feint_t and t + DT > feint_t:
+				b.feint()
+			b.clock += DT
 			b._update_combat(DT)
 			b.model.animate(b, DT)
 			t += DT

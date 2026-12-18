@@ -66,6 +66,8 @@ var parry_available := false
 var riposte_timer := 0.0
 var stamina_delay := 0.0
 var clock := 0.0
+var feint_clock := -10.0   # quando fintou pela última vez (para o "puxão" visível)
+var feint_from := Transform3D()
 
 
 func _ready() -> void:
@@ -143,7 +145,10 @@ func feint() -> bool:
 	if state_time > state_duration * 0.75 or stamina < FEINT_COST:
 		return false
 	_spend(FEINT_COST)
+	feint_from = weapon_pose()
+	feint_clock = clock
 	_enter(State.IDLE)
+	Game.play_sfx("whoosh", global_position + Vector3(0, 1.3, 0), -10.0)
 	return true
 
 
@@ -168,8 +173,29 @@ func set_block(on: bool, allow_feint := false) -> void:
 
 # ---------------------------------------------------------------- Ciclo
 
+var _step_dist := 0.0
+
+
+## Passos na areia: um som a cada passada (mais longa correndo).
+func _footsteps(delta: float) -> void:
+	if not is_on_floor() or is_dead():
+		_step_dist = 0.0
+		return
+	var hv := Vector2(velocity.x, velocity.z).length()
+	if hv < 0.5:
+		_step_dist = minf(_step_dist, 0.3)
+		return
+	_step_dist += hv * delta
+	var stride := 1.3 if hv > 4.5 else 0.8
+	if _step_dist >= stride:
+		_step_dist -= stride
+		var vol := -12.0 + clampf((hv - 2.0) * 1.5, 0.0, 5.0)
+		Game.play_sfx("step", global_position + Vector3(0, 0.05, 0), vol, 0.15)
+
+
 func _physics_process(delta: float) -> void:
 	clock += delta
+	_footsteps(delta)
 	if riposte_timer > 0.0:
 		riposte_timer -= delta
 	_update_combat(delta)
@@ -470,6 +496,9 @@ func receive_hit(attacker: Fighter, dmg: float, atk: int) -> String:
 		_enter_stagger(0.3)   # levar golpe interrompe a preparação
 	velocity += push * 2.5
 	Game.play_sfx("hit", impact)
+	if attacker and attacker.attack != Atk.KICK:
+		# por cima do baque: estalo de armadura (impacto) ou corte (lâmina)
+		Game.play_sfx("bonk" if attacker.is_blunt() else "slice", impact, -3.0)
 	Game.burst(impact, Color(0.45, 0.02, 0.03), 22, 3.5)
 	_take_damage(dmg, attacker)
 	return "hit"
@@ -553,6 +582,15 @@ func idle_pose() -> Transform3D:
 
 func weapon_pose() -> Transform3D:
 	var idle := idle_pose()
+	var since := clock - feint_clock
+	if state == State.IDLE and not blocking and since < 0.32:
+		# finta: a arma é puxada de volta com um giro rápido do pulso
+		var k := since / 0.32
+		var back := feint_from.interpolate_with(idle, smoothstep(0.0, 1.0, minf(1.0, k * 1.6)))
+		var twirl := sin(PI * k) * deg_to_rad(38.0)
+		back.basis = back.basis * Basis(Vector3.UP, twirl)
+		back.origin += Vector3(0, 0.04, 0.06) * sin(PI * k)
+		return back
 	if blocking:
 		# defesa: arma erguida à direita, lâmina inclinada para a esquerda
 		return _pose(Vector3(0.36, 1.5, -0.52), -6.0, -12.0, 64.0)
@@ -579,7 +617,15 @@ func weapon_pose() -> Transform3D:
 				var back := at.translated(Vector3(0, 0.05, 0.12))
 				if u < 0.25:
 					return at.interpolate_with(back, u / 0.25)
-				return back.interpolate_with(idle, (u - 0.25) / 0.75)
+				# volta por cima: a cabeça da arma sobe antes de voltar à guarda,
+				# em vez de passar por baixo (curva com um ponto erguido no meio)
+				var v := (u - 0.25) / 0.75
+				var mid := back.interpolate_with(idle, 0.5)
+				mid.origin += Vector3(0.04, 0.16, 0.04)
+				mid.basis = mid.basis * Basis(Vector3.RIGHT, deg_to_rad(-22.0))
+				var a1 := back.interpolate_with(mid, v)
+				var a2 := mid.interpolate_with(idle, v)
+				return a1.interpolate_with(a2, v)
 			if rebound:
 				# a arma quica para trás e para cima e volta à guarda
 				return _pose(Vector3(0.42, 1.5, -0.15), 35.0, -15.0, -35.0).interpolate_with(idle, sm)
