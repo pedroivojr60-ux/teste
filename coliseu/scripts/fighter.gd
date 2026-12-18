@@ -652,7 +652,27 @@ func weapon_pose() -> Transform3D:
 	return idle
 
 
+## O fio da arma (+X: lâmina, cabeça do machado) precisa ir na frente do
+## movimento: gira a arma no próprio eixo conforme o golpe.
+func _edge_twist(t: Transform3D) -> Transform3D:
+	match attack:
+		Atk.SLASH:
+			if slash_dir > 0:
+				t.basis = t.basis * Basis(Vector3.UP, PI)
+		Atk.OVERHEAD:
+			t.basis = t.basis * Basis(Vector3.UP, PI * 0.5)
+	return t
+
+
 func _attack_start_pose() -> Transform3D:
+	return _edge_twist(_attack_start_pose_raw())
+
+
+func _release_pose(p: float) -> Transform3D:
+	return _edge_twist(_release_pose_raw(p))
+
+
+func _attack_start_pose_raw() -> Transform3D:
 	match attack:
 		Atk.SLASH:
 			var wf := weight_f()
@@ -668,7 +688,7 @@ func _attack_start_pose() -> Transform3D:
 	return idle_pose()
 
 
-func _release_pose(p: float) -> Transform3D:
+func _release_pose_raw(p: float) -> Transform3D:
 	match attack:
 		Atk.SLASH:
 			# o corte desce de leve: começa erguido e termina quase na horizontal
