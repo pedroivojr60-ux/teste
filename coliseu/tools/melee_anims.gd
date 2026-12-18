@@ -138,11 +138,11 @@ const BLOCK_2H := {"g": Vector3(-0.3, 1.32, 0.74), "d": Vector3(0.34, 0.92, 0.14
 const GAITS := {
 	"Walking_A": {"v": 2.3, "t": 0.66, "duty": 0.56, "dir": Vector3(0, 0, 1), "h": 0.12, "drop": 0.05, "bob": 0.03, "lean": 0.07, "sway": 0.13},
 	"Walking_Backwards": {"v": 2.2, "t": 0.7, "duty": 0.58, "dir": Vector3(0, 0, -1), "h": 0.08, "drop": 0.06, "bob": 0.02, "lean": -0.03, "sway": 0.08},
-	"Walking_Strafe_Left": {"v": 2.4, "t": 0.62, "duty": 0.55, "dir": Vector3(1, 0, 0), "h": 0.08, "drop": 0.07, "bob": 0.018, "lean": 0.0, "sway": 0.0},
-	"Walking_Strafe_Right": {"v": 2.4, "t": 0.62, "duty": 0.55, "dir": Vector3(-1, 0, 0), "h": 0.08, "drop": 0.07, "bob": 0.018, "lean": 0.0, "sway": 0.0},
+	"Walking_Strafe_Left": {"v": 2.4, "t": 0.45, "duty": 0.6, "lag": 0.8, "dir": Vector3(1, 0, 0), "h": 0.09, "drop": 0.08, "bob": 0.03, "lean": 0.02, "sway": 0.0, "roll": 0.06},
+	"Walking_Strafe_Right": {"v": 2.4, "t": 0.45, "duty": 0.6, "lag": 0.8, "dir": Vector3(-1, 0, 0), "h": 0.09, "drop": 0.08, "bob": 0.03, "lean": 0.02, "sway": 0.0, "roll": 0.06},
 	"Running_A": {"v": 6.0, "t": 0.6, "duty": 0.34, "dir": Vector3(0, 0, 1), "h": 0.32, "drop": 0.13, "bob": 0.07, "lean": 0.26, "sway": 0.22, "tuck": 0.18},
-	"Running_Strafe_Left": {"v": 4.5, "t": 0.56, "duty": 0.4, "dir": Vector3(1, 0, 0), "h": 0.16, "drop": 0.1, "bob": 0.035, "lean": 0.04, "sway": 0.0},
-	"Running_Strafe_Right": {"v": 4.5, "t": 0.56, "duty": 0.4, "dir": Vector3(-1, 0, 0), "h": 0.16, "drop": 0.1, "bob": 0.035, "lean": 0.04, "sway": 0.0},
+	"Running_Strafe_Left": {"v": 4.5, "t": 0.42, "duty": 0.45, "lag": 0.88, "dir": Vector3(1, 0, 0), "h": 0.15, "drop": 0.12, "bob": 0.06, "lean": 0.06, "sway": 0.0, "roll": 0.1},
+	"Running_Strafe_Right": {"v": 4.5, "t": 0.42, "duty": 0.45, "lag": 0.88, "dir": Vector3(-1, 0, 0), "h": 0.15, "drop": 0.12, "bob": 0.06, "lean": 0.06, "sway": 0.0, "roll": 0.1},
 }
 const FOOT_X := 0.17   # afastamento lateral dos pés (unidades do esqueleto)
 
@@ -664,15 +664,23 @@ func _gait(gp: Dictionary, u: float) -> Vector2:
 	var amp := float(gp["v"]) * duty * t * 0.5 / BlockyBody.S   # meia passada (unidades do esqueleto)
 	var rest_y := sk.get_bone_global_rest(pel).origin.y
 	# quadril: desce um pouco e sobe-desce duas vezes por ciclo
-	var bob := float(gp["bob"]) * cos(4.0 * PI * (u - duty * 0.5))
+	var lag := float(gp.get("lag", 0.5))
+	var lateral := absf(dir.x) > 0.5
+	# passo lateral "arrastado": o pé de trás segue o da frente (não cruza);
+	# o corpo dá um pulinho por ciclo e tomba para o lado do passo
+	var bob := float(gp["bob"]) * (cos(TAU * (u - duty * 0.6)) if lateral else cos(4.0 * PI * (u - duty * 0.5)))
 	gait_bob = bob
 	hips = Vector3(0, rest_y - float(gp["drop"]) + bob, 0)
 	var sway := float(gp["sway"]) * sin(TAU * u)
-	var pel_rot := Quaternion(Vector3.UP, sway) * sk.get_bone_global_rest(pel).basis.get_rotation_quaternion()
+	var roll := float(gp.get("roll", 0.0)) * signf(dir.x) * (0.6 + 0.4 * sin(TAU * u))
+	var pel_rot := Quaternion(Vector3.FORWARD, roll) * Quaternion(Vector3.UP, sway) * sk.get_bone_global_rest(pel).basis.get_rotation_quaternion()
 	g[pel] = pel_rot
 	var ankle_y := sk.get_bone_global_rest(sk.find_bone("foot_L")).origin.y
 	for side in ["L", "R"]:
+		var lead: bool = (side == "L") == (dir.x > 0.0)
 		var phase := fposmod(u + (0.0 if side == "L" else 0.5), 1.0)
+		if lateral:
+			phase = fposmod(u + (0.0 if lead else lag), 1.0)
 		var s := 0.0
 		var lift := 0.0
 		var pitch := 0.0
@@ -697,7 +705,8 @@ func _gait(gp: Dictionary, u: float) -> Vector2:
 			pitch = 0.5 * sin(PI * minf(1.0, w * 1.6)) * (1.0 if dir.z >= 0.0 else -0.4)
 		if side == "L":
 			gait_swing = clampf(s / maxf(amp, 0.001), -1.0, 1.0) * signf(dir.z if absf(dir.z) > 0.1 else 1.0)
-		var base := Vector3(FOOT_X * (1.0 if side == "L" else -1.0), ankle_y + lift, 0.02)
+		var fx := FOOT_X + (0.03 if lateral else 0.0)
+		var base := Vector3(fx * (1.0 if side == "L" else -1.0), ankle_y + lift, 0.02)
 		var target := base + dir * s
 		_leg(side, target, pitch)
 	# o tronco gira ao contrário do quadril e inclina no sentido do movimento
