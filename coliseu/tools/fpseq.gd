@@ -47,7 +47,8 @@ func _ready() -> void:
 		feint_at = float(p.weapon["windup"]) * 0.55
 		var w := feint_at
 		fracs = [w * 0.9 / total, (w + 0.04) / total, (w + 0.1) / total, (w + 0.16) / total, (w + 0.24) / total, (w + 0.45) / total]
-	p.try_attack(atk)
+	if atk >= 0:
+		p.try_attack(atk)
 	var gt := 0.0
 	for i in fracs.size():
 		var want: float = fracs[i] * total

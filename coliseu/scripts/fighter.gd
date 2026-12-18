@@ -577,7 +577,12 @@ func idle_pose() -> Transform3D:
 	# pesadas ficam mais baixas e inclinadas (o peso puxa); leves mais altas e prontas
 	var h := maxf(weight_f(), 0.0)
 	var l := maxf(-weight_f(), 0.0)
-	return _pose(Vector3(0.28 + 0.03 * h, 1.1 - 0.06 * h + 0.03 * l, -0.35 + 0.02 * h), -40.0 - 9.0 * h, -10.0, -15.0 - 6.0 * h)
+	# guarda como se segura de verdade: o fio (e a cabeça do machado/martelo)
+	# virado para o inimigo, não para o lado; lâmina erguida e com a ponta
+	# inclinada para o centro da tela
+	var t := _pose(Vector3(0.33 + 0.03 * h, 1.08 - 0.06 * h + 0.03 * l, -0.42 + 0.02 * h), -12.0 - 9.0 * h, -4.0, 9.0 - 5.0 * h)
+	t.basis = t.basis * Basis(Vector3.UP, deg_to_rad(48.0))
+	return t
 
 
 func weapon_pose() -> Transform3D:
@@ -651,7 +656,9 @@ func _attack_start_pose() -> Transform3D:
 	match attack:
 		Atk.SLASH:
 			var wf := weight_f()
-			return _pose(Vector3((0.3 + 0.04 * wf) * slash_dir + 0.05, 1.3 + 0.03 * wf, -0.1 + 0.04 * wf), -85.0, slash_dir * -110.0 * (1.0 + 0.12 * wf), 0.0)
+			# arma erguida ao lado do ombro, ponta para trás e para cima (não deitada
+			# na altura da cintura); o fio já aponta para onde o corte vai
+			return _pose(Vector3((0.3 + 0.04 * wf) * slash_dir + 0.05, 1.4 + 0.03 * wf, -0.1 + 0.04 * wf), -58.0, slash_dir * -110.0 * (1.0 + 0.12 * wf), 0.0)
 		Atk.OVERHEAD:
 			# arma erguida acima do ombro direito, sem passar por cima da câmera
 			var wf := weight_f()
@@ -664,7 +671,8 @@ func _attack_start_pose() -> Transform3D:
 func _release_pose(p: float) -> Transform3D:
 	match attack:
 		Atk.SLASH:
-			return _pose(Vector3(0.05, 1.25, -0.3), -85.0, _sweep_angle(p), 0.0)
+			# o corte desce de leve: começa erguido e termina quase na horizontal
+			return _pose(Vector3(0.05, lerpf(1.36, 1.24, p), -0.3), lerpf(-60.0, -82.0, p), _sweep_angle(p), 0.0)
 		Atk.OVERHEAD:
 			return _pose(Vector3(0.4, 1.68, -0.28).lerp(Vector3(0.1, 1.2, -0.55), p), lerpf(18.0, -110.0, p), 0.0, lerpf(-28.0, 0.0, p))
 		Atk.STAB:
