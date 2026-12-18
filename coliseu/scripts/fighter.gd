@@ -545,7 +545,10 @@ static func _pose(pos: Vector3, rx: float, ry: float, rz: float) -> Transform3D:
 
 
 func idle_pose() -> Transform3D:
-	return _pose(Vector3(0.28, 1.1, -0.35), -40.0, -10.0, -15.0)
+	# pesadas ficam mais baixas e inclinadas (o peso puxa); leves mais altas e prontas
+	var h := maxf(weight_f(), 0.0)
+	var l := maxf(-weight_f(), 0.0)
+	return _pose(Vector3(0.28 + 0.03 * h, 1.1 - 0.06 * h + 0.03 * l, -0.35 + 0.02 * h), -40.0 - 9.0 * h, -10.0, -15.0 - 6.0 * h)
 
 
 func weapon_pose() -> Transform3D:
@@ -580,6 +583,16 @@ func weapon_pose() -> Transform3D:
 			if rebound:
 				# a arma quica para trás e para cima e volta à guarda
 				return _pose(Vector3(0.42, 1.5, -0.15), 35.0, -15.0, -35.0).interpolate_with(idle, sm)
+			var h := maxf(weight_f(), 0.0)
+			if h > 0.0:
+				# pesada: o embalo leva a arma mais longe antes de voltar devagar
+				var over := _release_pose(1.0)
+				over.origin += Vector3(0.0, -0.08 * h, -0.04 * h)
+				var cut := 0.3
+				if p < cut:
+					return _release_pose(1.0).interpolate_with(over, smoothstep(0.0, 1.0, p / cut))
+				var u := (p - cut) / (1.0 - cut)
+				return over.interpolate_with(idle, u * u * (3.0 - 2.0 * u))
 			return _release_pose(1.0).interpolate_with(idle, sm)
 		State.STAGGER:
 			if was_parried:

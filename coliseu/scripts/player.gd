@@ -46,7 +46,12 @@ func _ready() -> void:
 	head.add_child(camera)
 	camera.current = true
 	camera.cull_mask &= ~2   # não vê o próprio corpo (camada 2)
-	landed_hit.connect(func(_a, _t, _d): jolt += Vector3(-0.01, 0.02, 0.06))   # o golpe "pesa" ao acertar
+	# o golpe "pesa" ao acertar: armas pesadas dão um tranco maior e tremem a câmera
+	landed_hit.connect(func(_a, _t, _d):
+		var h := maxf(weight_f(), 0.0)
+		jolt += Vector3(-0.01, 0.02, 0.06) * (1.0 + 0.9 * h)
+		if is_blunt():
+			add_shake(0.12 + 0.14 * h))
 
 	# corpo do jogador: só aparece em outras câmeras e na sombra
 	model = KayCharacter.new()
@@ -118,7 +123,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		rotate_y(-motion.relative.x * Game.mouse_sensitivity * turn_scale)
 		pitch = clampf(pitch - motion.relative.y * Game.mouse_sensitivity, -1.45, 1.45)
 		head.rotation.x = pitch
-		look_sway += motion.relative * 0.0009
+		look_sway += motion.relative * 0.0009 * (1.0 + 0.5 * maxf(weight_f(), 0.0) - 0.25 * maxf(-weight_f(), 0.0))
 		return
 	if event.is_echo():
 		return
@@ -177,7 +182,10 @@ func _update_visuals(delta: float) -> void:
 		trail.feed(t * Vector3(0, fp_tip * 0.45 / weapon_node.scale.x, 0), t * Vector3(0, fp_tip / weapon_node.scale.x, 0),
 			state == State.RELEASE and attack != Atk.KICK, delta)
 	var target := weapon_pose()
-	var rate := 40.0 if state == State.RELEASE else 18.0
+	# peso: armas pesadas seguem a mão com atraso (inércia); leves respondem na hora
+	var h := maxf(weight_f(), 0.0)
+	var l := maxf(-weight_f(), 0.0)
+	var rate := (40.0 * (1.0 - 0.22 * h) + 10.0 * l) if state == State.RELEASE else (18.0 * (1.0 - 0.2 * h) + 6.0 * l)
 	hand.transform = hand.transform.interpolate_with(target, minf(1.0, rate * delta))
 	_update_forearms()
 
@@ -185,33 +193,35 @@ func _update_visuals(delta: float) -> void:
 	var flat := Vector2(velocity.x, velocity.z).length()
 	if is_on_floor():
 		bob_time += delta * flat * 1.8
-	var bob := Vector3(cos(bob_time) * 0.012, absf(sin(bob_time)) * 0.018, 0) * clampf(flat / 4.0, 0.0, 1.5)
+	var bob := Vector3(cos(bob_time) * 0.012, absf(sin(bob_time)) * 0.018, 0) * clampf(flat / 4.0, 0.0, 1.5) * (1.0 + 0.6 * h)
 	# balanço da arma: atrasa atrás do mouse e abaixa ao correr
-	look_sway = look_sway.lerp(Vector2.ZERO, minf(1.0, 10.0 * delta)).limit_length(0.12)
+	look_sway = look_sway.lerp(Vector2.ZERO, minf(1.0, 10.0 / (1.0 + 0.6 * h) * delta)).limit_length(0.12 * (1.0 + 0.5 * h))
 	var running := flat > 5.5 and state == State.IDLE and not blocking
 	var run_tilt := 1.0 if running else 0.0
 	jolt = jolt.lerp(Vector3.ZERO, minf(1.0, 9.0 * delta))
 	if rebound and not _was_rebound:
 		jolt += Vector3(0.02, 0.05, 0.09)    # a arma quica de volta
 	_was_rebound = rebound
-	viewmodel.position = viewmodel.position.lerp(Vector3(0.05, -1.6 * 0.6 - 0.08 - run_tilt * 0.05, -0.35) + bob, minf(1.0, 20.0 * delta)) + jolt
+	viewmodel.position = viewmodel.position.lerp(Vector3(0.05, -1.6 * 0.6 - 0.08 - run_tilt * 0.05 * (1.0 + h), -0.35) + bob, minf(1.0, 20.0 * delta)) + jolt
 	viewmodel.rotation = viewmodel.rotation.lerp(Vector3(look_sway.y + run_tilt * 0.12, look_sway.x - run_tilt * 0.25, -look_sway.x * 0.5 - run_tilt * 0.18), minf(1.0, 8.0 * delta))
 
 	# a câmera acompanha o golpe (inclina no corte, mergulha no golpe por cima)
 	var roll := 0.0
 	var dip := 0.0
 	var lunge := 0.0
+	var heave := 0.0   # a câmera afunda junto com o corpo nos golpes pesados
 	var p := progress()
 	if attack != Atk.KICK:
 		match state:
 			State.WINDUP:
 				var sm := smoothstep(0.0, 1.0, p)
 				if attack == Atk.SLASH:
-					roll = -0.025 * slash_dir * sm
+					roll = -0.025 * slash_dir * sm * (1.0 + 0.8 * h)
 				elif attack == Atk.OVERHEAD:
-					dip = 0.035 * sm
+					dip = 0.035 * sm * (1.0 + 0.7 * h)
 			State.RELEASE:
 				var arc := sin(PI * p)
+				heave = -0.045 * h * sin(PI * minf(p * 0.8 + 0.2, 1.0))
 				if attack == Atk.SLASH:
 					roll = 0.05 * slash_dir * arc
 				elif attack == Atk.OVERHEAD:
@@ -221,12 +231,18 @@ func _update_visuals(delta: float) -> void:
 			State.RECOVERY:
 				if attack == Atk.OVERHEAD:
 					dip = -0.06 * (1.0 - smoothstep(0.0, 1.0, p))
+				heave = -0.04 * h * (1.0 - smoothstep(0.0, 0.7, p))
+	var wscale := (1.0 + 0.45 * h) * (1.0 - 0.3 * l)
+	roll *= wscale
+	dip *= wscale
+	lunge *= wscale
 	cam_kick = cam_kick.lerp(Vector3.ZERO, minf(1.0, 7.0 * delta))
 	var k := minf(1.0, 14.0 * delta)
 	camera.rotation.x = lerpf(camera.rotation.x, dip + cam_kick.x, k)
 	camera.rotation.y = lerpf(camera.rotation.y, cam_kick.y, k)
 	camera.rotation.z = lerpf(camera.rotation.z, roll + cam_kick.z, k)
 	camera.position.z = lerpf(camera.position.z, -lunge, k)
+	camera.position.y = lerpf(camera.position.y, heave, k)
 
 	# tremida de câmera
 	shake = maxf(0.0, shake - delta * 3.0)
