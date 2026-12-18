@@ -42,6 +42,10 @@ func _ready() -> void:
 	await get_tree().create_timer(1.0).timeout
 	var total: float = float(p.weapon["windup"]) + float(p.weapon["release"]) + float(p.weapon["recovery"])
 	var fracs := [0.0, 0.3, 0.55, 0.68, 0.8, 0.95]
+	if atk == 3:
+		fracs = []
+		for t in [0.12, 0.26, 0.34, 0.42, 0.55, 0.72]:
+			fracs.append(t / total)
 	var feint_at := -1.0
 	if do_feint:
 		feint_at = float(p.weapon["windup"]) * 0.55

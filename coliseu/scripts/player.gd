@@ -7,6 +7,8 @@ var camera: Camera3D
 var viewmodel: Node3D
 var hand: Node3D
 var weapon_node: Node3D
+var fp_leg: Node3D
+const LEG_HIDDEN := Vector3(0.12, -1.25, -0.3)
 var model: KayCharacter
 var trail: WeaponTrail
 var fp_tip := 1.0
@@ -83,12 +85,19 @@ func _ready() -> void:
 		f.add_child(BlockyBody.fp_forearm(PLAYER_KIND))
 		viewmodel.add_child(f)
 		forearms.append(f)
+	# perna do chute: fica escondida abaixo da tela e só aparece ao chutar
+	fp_leg = Node3D.new()
+	fp_leg.add_child(BlockyBody.fp_leg(PLAYER_KIND))
+	fp_leg.position = LEG_HIDDEN
+	fp_leg.visible = false
+	camera.add_child(fp_leg)
 	trail = WeaponTrail.new()
 	add_child(trail)
 	super._ready()
 	hand.transform = idle_pose()
 	model.set_layers(2)
 	Game.set_layers(viewmodel, 4)
+	Game.set_layers(fp_leg, 4)
 
 
 func _on_weapon_changed() -> void:
@@ -202,7 +211,8 @@ func _update_visuals(delta: float) -> void:
 	if rebound and not _was_rebound:
 		jolt += Vector3(0.02, 0.05, 0.09)    # a arma quica de volta
 	_was_rebound = rebound
-	viewmodel.position = viewmodel.position.lerp(Vector3(0.05, -1.6 * 0.6 - 0.08 - run_tilt * 0.05 * (1.0 + h), -0.35) + bob, minf(1.0, 20.0 * delta)) + jolt
+	var kick_aside := _update_kick_leg()
+	viewmodel.position = viewmodel.position.lerp(Vector3(0.05, -1.6 * 0.6 - 0.08 - run_tilt * 0.05 * (1.0 + h), -0.35) + bob + kick_aside, minf(1.0, 20.0 * delta)) + jolt
 	viewmodel.rotation = viewmodel.rotation.lerp(Vector3(look_sway.y + run_tilt * 0.12, look_sway.x - run_tilt * 0.25, -look_sway.x * 0.5 - run_tilt * 0.18), minf(1.0, 8.0 * delta))
 
 	# a câmera acompanha o golpe (inclina no corte, mergulha no golpe por cima)
@@ -211,6 +221,18 @@ func _update_visuals(delta: float) -> void:
 	var lunge := 0.0
 	var heave := 0.0   # a câmera afunda junto com o corpo nos golpes pesados
 	var p := progress()
+	if attack == Atk.KICK:
+		# chute: a câmera recua um pouco ao erguer a perna e avança no empurrão
+		match state:
+			# o olhar desce para acompanhar o pé (como no Mordhau)
+			State.WINDUP:
+				dip = -0.12 * smoothstep(0.0, 1.0, p)
+				lunge = -0.04 * smoothstep(0.0, 1.0, p)
+			State.RELEASE:
+				dip = lerpf(-0.12, -0.24, p)
+				lunge = 0.1 * sin(PI * minf(1.0, p * 1.3))
+			State.RECOVERY:
+				dip = -0.24 * (1.0 - smoothstep(0.0, 1.0, p))
 	if attack != Atk.KICK:
 		match state:
 			State.WINDUP:
@@ -270,6 +292,44 @@ func _update_forearms() -> void:
 		# o antebraço estica/encolhe um pouco para chegar ao cotovelo
 		var stretch := clampf(dir.length() / FOREARM_LEN, 0.8, 1.38)
 		f.transform = Transform3D(Basis.looking_at(dir, up) * Basis.from_scale(Vector3(1, 1, stretch)), wrist)
+
+
+## Perna do chute em 1ª pessoa: o joelho sobe, a sola empurra para a frente
+## e a perna volta para baixo da tela. Devolve o quanto a arma se afasta.
+func _update_kick_leg() -> Vector3:
+	if fp_leg == null:
+		return Vector3.ZERO
+	var kicking := attack == Atk.KICK and (state == State.WINDUP or state == State.RELEASE or state == State.RECOVERY)
+	fp_leg.visible = kicking
+	if not kicking:
+		fp_leg.position = LEG_HIDDEN
+		return Vector3.ZERO
+	var p := progress()
+	var knee_up := Vector3(0.12, -0.62, -0.4)     # joelho erguido, canela para baixo
+	var thrust := Vector3(0.09, -0.5, -0.45)     # perna esticada, sola para a frente
+	var pos := LEG_HIDDEN
+	var ang := 0.0
+	var aside := 0.0
+	match state:
+		State.WINDUP:
+			var e := smoothstep(0.0, 1.0, p)
+			pos = LEG_HIDDEN.lerp(knee_up, e)
+			ang = lerpf(0.2, 0.6, e)
+			aside = e
+		State.RELEASE:
+			var e := 1.0 - pow(1.0 - p, 3.0)
+			pos = knee_up.lerp(thrust, e)
+			ang = lerpf(0.6, 1.45, e)
+			aside = 1.0
+		State.RECOVERY:
+			var e := smoothstep(0.0, 1.0, p)
+			pos = thrust.lerp(LEG_HIDDEN, e)
+			ang = lerpf(1.45, 0.3, e)
+			aside = 1.0 - e
+	fp_leg.position = pos
+	fp_leg.rotation = Vector3(ang, 0.08, 0.0)
+	# a arma sai da frente (sobe e vai para a direita) enquanto a perna trabalha
+	return Vector3(0.06, 0.05, 0.02) * aside
 
 
 func _on_block_event(_parried: bool) -> void:

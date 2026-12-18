@@ -302,3 +302,23 @@ static func fp_forearm(kind: String) -> MeshInstance3D:
 		es.append(BlockMesh.box(Vector3(0.094, 0.09, 0.06), Vector3(0, 0, -0.02), ["plate", (fa[1] as Color).darkened(0.05)], "cuff"))
 		es.append(BlockMesh.box(Vector3(0.1, 0.096, 0.05), Vector3(0, 0.004, -0.36), ["plate", fa[1]], "cop"))
 	return BlockMesh.build(es, PX_M * 4.0, o, rng)
+
+
+## Perna da primeira pessoa (para o chute): joelho na origem, canela para -Y,
+## bico do pé para -Z. Medidas em metros.
+static func fp_leg(kind: String) -> MeshInstance3D:
+	var o: Dictionary = OUTFITS.get(kind, OUTFITS["cavaleiro"])
+	var rng := RandomNumberGenerator.new()
+	rng.seed = hash(kind + "fpl")
+	var shin: Array = o.get("shin", ["skin"])
+	var boot: Array = o.get("boot", ["boot", Color8(60, 40, 28)])
+	var thigh: Array = o.get("thigh", shin)
+	var es := [
+		BlockMesh.box(Vector3(0.15, 0.2, 0.16), Vector3(0, 0.1, 0.0), thigh, "thigh"),
+		BlockMesh.box(Vector3(0.13, 0.4, 0.14), Vector3(0, -0.2, 0.0), shin, "shin"),
+		BlockMesh.box(Vector3(0.15, 0.08, 0.28), Vector3(0, -0.44, -0.06), boot, "boot"),
+	]
+	if String(shin[0]) == "plate":
+		es.append(BlockMesh.box(Vector3(0.155, 0.1, 0.1), Vector3(0, 0.0, -0.035), shin, "knee"))
+	return BlockMesh.build(es, PX_M * 4.0, o, rng)
+
