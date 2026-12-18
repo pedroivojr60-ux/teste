@@ -633,7 +633,7 @@ func weapon_pose() -> Transform3D:
 				return a1.interpolate_with(a2, v)
 			if rebound:
 				# a arma quica para trás e para cima e volta à guarda
-				return _pose(Vector3(0.42, 1.5, -0.15), 35.0, -15.0, -35.0).interpolate_with(idle, sm)
+				return _edge_twist(_pose(Vector3(0.42, 1.5, -0.15), 35.0, -15.0, -35.0)).interpolate_with(idle, sm)
 			var h := maxf(weight_f(), 0.0)
 			if h > 0.0:
 				# pesada: o embalo leva a arma mais longe antes de voltar devagar
@@ -647,7 +647,7 @@ func weapon_pose() -> Transform3D:
 			return _release_pose(1.0).interpolate_with(idle, sm)
 		State.STAGGER:
 			if was_parried:
-				return _pose(Vector3(0.6, 1.2, 0.0), 20.0, -60.0, -60.0).interpolate_with(idle, sm * sm)
+				return _edge_twist(_pose(Vector3(0.6, 1.2, 0.0), 20.0, -60.0, -60.0)).interpolate_with(idle, sm * sm)
 			return _pose(Vector3(0.35, 1.0, -0.1), -10.0, -40.0, -40.0)
 	return idle
 
