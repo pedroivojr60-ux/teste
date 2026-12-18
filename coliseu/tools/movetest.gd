@@ -50,6 +50,7 @@ func _ready() -> void:
 		b.setup(weapon, 0.5, "cavaleiro", "t", 100.0)
 		add_child(b)
 		b.set_physics_process(false)
+		b.test_grounded = true
 		b.position = Vector3((i - 2.5) * 1.35, 0, 0)
 		bots.append(b)
 	await get_tree().process_frame

@@ -406,6 +406,7 @@ func animate(f: Fighter, delta: float) -> void:
 	ap.advance(delta)
 	ap.speed_scale = sp
 	_overlay_legs(f, delta)
+	_dynamic_lean(f, delta)
 
 
 # ---------------------------------------------------------------- Pernas em camada
@@ -418,6 +419,30 @@ var _pelvis := -1
 var _loco_w := 0.0
 var _loco_time := 0.0
 var _loco_tracks := {}   # nome da animação -> {osso: trilha}
+
+
+var _lean_v := Vector3.ZERO     # velocidade local suavizada (para a aceleração)
+var _lean := Vector2.ZERO       # inclinação atual: x = frente/trás, y = lado
+
+
+## Inclinação dinâmica (estilo jogos modernos): o corpo pende para a frente ao
+## acelerar, para trás ao frear e para dentro da curva, como quem tem peso.
+func _dynamic_lean(f: Fighter, delta: float) -> void:
+	if delta <= 0.0:
+		return
+	var target := Vector2.ZERO
+	if not f.is_dead() and (f.is_on_floor() or f.test_grounded):
+		var v := f.global_transform.basis.inverse() * f.velocity
+		v.y = 0.0
+		var acc := (v - _lean_v) / delta
+		_lean_v = _lean_v.lerp(v, minf(1.0, delta * 12.0))
+		var spd := v.length()
+		# frente/trás: aceleração na direção do olhar (-Z é frente)
+		target.x = clampf(acc.z * 0.012, -0.12, 0.12)   # rotação x negativa = topo para a frente
+		# curva: giro × velocidade, inclina para dentro
+		target.y = clampf(_turn_rate * spd * 0.022, -0.16, 0.16) + clampf(acc.x * -0.008, -0.06, 0.06)
+	_lean = _lean.lerp(target, minf(1.0, delta * 7.0))
+	rotation = Vector3(_lean.x, 0.0, _lean.y)
 
 
 var _last_yaw := -100.0

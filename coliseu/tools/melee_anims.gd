@@ -136,11 +136,11 @@ const BLOCK_2H := {"g": Vector3(-0.3, 1.32, 0.74), "d": Vector3(0.34, 0.92, 0.14
 ## dir = direção do movimento (+Z frente, -X direita), h = altura do passo,
 ## drop = quanto o quadril desce, bob = sobe-desce, lean = inclinação do tronco.
 const GAITS := {
-	"Walking_A": {"v": 2.3, "t": 0.66, "duty": 0.56, "dir": Vector3(0, 0, 1), "h": 0.1, "drop": 0.05, "bob": 0.022, "lean": 0.06, "sway": 0.1},
+	"Walking_A": {"v": 2.3, "t": 0.66, "duty": 0.56, "dir": Vector3(0, 0, 1), "h": 0.12, "drop": 0.05, "bob": 0.03, "lean": 0.07, "sway": 0.13},
 	"Walking_Backwards": {"v": 2.2, "t": 0.7, "duty": 0.58, "dir": Vector3(0, 0, -1), "h": 0.08, "drop": 0.06, "bob": 0.02, "lean": -0.03, "sway": 0.08},
 	"Walking_Strafe_Left": {"v": 2.4, "t": 0.62, "duty": 0.55, "dir": Vector3(1, 0, 0), "h": 0.08, "drop": 0.07, "bob": 0.018, "lean": 0.0, "sway": 0.0},
 	"Walking_Strafe_Right": {"v": 2.4, "t": 0.62, "duty": 0.55, "dir": Vector3(-1, 0, 0), "h": 0.08, "drop": 0.07, "bob": 0.018, "lean": 0.0, "sway": 0.0},
-	"Running_A": {"v": 6.0, "t": 0.6, "duty": 0.34, "dir": Vector3(0, 0, 1), "h": 0.26, "drop": 0.13, "bob": 0.05, "lean": 0.22, "sway": 0.16},
+	"Running_A": {"v": 6.0, "t": 0.6, "duty": 0.34, "dir": Vector3(0, 0, 1), "h": 0.32, "drop": 0.13, "bob": 0.07, "lean": 0.26, "sway": 0.22, "tuck": 0.18},
 	"Running_Strafe_Left": {"v": 4.5, "t": 0.56, "duty": 0.4, "dir": Vector3(1, 0, 0), "h": 0.16, "drop": 0.1, "bob": 0.035, "lean": 0.04, "sway": 0.0},
 	"Running_Strafe_Right": {"v": 4.5, "t": 0.56, "duty": 0.4, "dir": Vector3(-1, 0, 0), "h": 0.16, "drop": 0.1, "bob": 0.035, "lean": 0.04, "sway": 0.0},
 }
@@ -155,6 +155,8 @@ var wep_l: Transform3D
 var g := {}        # rotações globais (Quaternion) por osso
 var hips := Vector3.ZERO
 var chest0: Transform3D   # peito na pose de guarda (referência das chaves)
+var gait_swing := 0.0     # -1..1: pé esquerdo atrás..à frente (para o balanço dos braços)
+var gait_bob := 0.0
 
 
 func _initialize() -> void:
@@ -430,6 +432,8 @@ func _bake(body_anim: String, length: float, loop: bool, pose_at: Callable, two:
 			var lean := _kick(time / length) if gait.has("kick") else _gait(gait, time / length)
 			k["pitch"] = float(k.get("pitch", 0.0)) + lean.x
 			k["yaw"] = float(k.get("yaw", 0.0)) + lean.y
+			if not gait.has("kick"):
+				k = _gait_arms(k, gait, two)
 		_apply_pose(k, two)
 		if OS.has_environment("MCHECK"):
 			var pr := sk.find_bone("palm_R")
@@ -661,6 +665,7 @@ func _gait(gp: Dictionary, u: float) -> Vector2:
 	var rest_y := sk.get_bone_global_rest(pel).origin.y
 	# quadril: desce um pouco e sobe-desce duas vezes por ciclo
 	var bob := float(gp["bob"]) * cos(4.0 * PI * (u - duty * 0.5))
+	gait_bob = bob
 	hips = Vector3(0, rest_y - float(gp["drop"]) + bob, 0)
 	var sway := float(gp["sway"]) * sin(TAU * u)
 	var pel_rot := Quaternion(Vector3.UP, sway) * sk.get_bone_global_rest(pel).basis.get_rotation_quaternion()
@@ -671,19 +676,68 @@ func _gait(gp: Dictionary, u: float) -> Vector2:
 		var s := 0.0
 		var lift := 0.0
 		var pitch := 0.0
+		var fwd_gait := dir.z > 0.5
 		if phase < duty:
-			s = lerpf(amp, -amp, phase / duty)                 # pé no chão, indo para trás
+			var st := phase / duty
+			s = lerpf(amp, -amp, st)                 # pé no chão, indo para trás
+			if fwd_gait:
+				# rola do calcanhar para a ponta: ponta para cima ao tocar, calcanhar sobe ao sair
+				pitch = lerpf(-0.22, 0.0, smoothstep(0.0, 0.2, st)) + 0.45 * smoothstep(0.7, 1.0, st)
+				lift = 0.035 * smoothstep(0.75, 1.0, st)
 		else:
 			var w := (phase - duty) / (1.0 - duty)            # pé no ar, voltando à frente
 			var e := w * w * (3.0 - 2.0 * w)
 			s = lerpf(-amp, amp, e)
-			lift = float(gp["h"]) * sin(PI * w)
+			lift = float(gp["h"]) * sin(PI * pow(w, 0.8))
+			# corrida: o calcanhar sobe atrás logo depois de sair do chão
+			var tuck := float(gp.get("tuck", 0.0))
+			if tuck > 0.0:
+				lift += tuck * sin(PI * minf(1.0, w * 1.8)) * (1.0 - w)
+				s -= tuck * 0.5 * sin(PI * minf(1.0, w * 1.8)) * (1.0 - w)
 			pitch = 0.5 * sin(PI * minf(1.0, w * 1.6)) * (1.0 if dir.z >= 0.0 else -0.4)
+		if side == "L":
+			gait_swing = clampf(s / maxf(amp, 0.001), -1.0, 1.0) * signf(dir.z if absf(dir.z) > 0.1 else 1.0)
 		var base := Vector3(FOOT_X * (1.0 if side == "L" else -1.0), ankle_y + lift, 0.02)
 		var target := base + dir * s
 		_leg(side, target, pitch)
 	# o tronco gira ao contrário do quadril e inclina no sentido do movimento
 	return Vector2(float(gp["lean"]) * (1.0 if dir.z >= 0.0 else 1.0), -sway * 0.8)
+
+
+## Braços na locomoção: o braço livre balança ao contrário da perna, a arma
+## acompanha o passo; correndo, a arma vai para a "pose de carregar".
+func _gait_arms(k: Dictionary, gp: Dictionary, two: bool) -> Dictionary:
+	var sw := gait_swing
+	var dir: Vector3 = gp["dir"]
+	var run := float(gp["v"]) > 4.0 and dir.z > 0.5
+	var walk_fwd := not run and dir.z > 0.5
+	var g0: Vector3 = k["g"]
+	if two:
+		if run:
+			# arma atravessada no peito (cabeça para cima à esquerda), balança com o tronco
+			k["g"] = Vector3(-0.14, 1.08, 0.44) + Vector3(0.0, 0.03 * absf(sw), 0.07 * sw)
+			k["d"] = Vector3(0.75, 0.62, 0.05)
+			k["e"] = Vector3(0.2, -0.25, 1.0)
+			k["pole"] = Vector3(-1.0, -0.9, -0.2)
+		elif walk_fwd:
+			k["g"] = g0 + Vector3(0.0, gait_bob * 0.4, 0.05 * sw)
+		else:
+			k["g"] = g0 + Vector3(0.0, gait_bob * 0.3, 0.025 * sw)
+		return k
+	var lh: Vector3 = k.get("lh", GUARD_1H["lh"])
+	if run:
+		# arma baixa, lâmina para trás; braço livre bombeando
+		k["g"] = Vector3(-0.48, 0.7, 0.1) + Vector3(0.0, 0.05 * maxf(sw, 0.0), 0.24 * sw)
+		k["d"] = Vector3(-0.12, -0.42, -0.9)
+		k["e"] = Vector3(0.0, 1.0, 0.0)
+		k["pole"] = Vector3(-0.6, -0.2, -1.0)
+		k["lh"] = Vector3(0.34, 1.0 + 0.08 * maxf(-sw, 0.0), 0.18) + Vector3(0.0, 0.0, -0.32 * sw)
+	elif walk_fwd:
+		k["g"] = g0 + Vector3(0.0, gait_bob * 0.4, 0.06 * sw)
+		k["lh"] = lh + Vector3(0.0, -0.04, -0.14 * sw)
+	else:
+		k["lh"] = lh + Vector3(0.0, 0.0, -0.06 * sw)
+	return k
 
 
 ## Direções de queda (espaço do esqueleto: frente = +Z, esquerda dele = +X).
