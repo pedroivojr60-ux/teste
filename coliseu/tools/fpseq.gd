@@ -11,6 +11,7 @@ func _ready() -> void:
 	var fname := "fp"
 	var do_feint := false
 	var do_block := false
+	var do_equip := false
 	for arg in OS.get_cmdline_user_args():
 		if arg.begins_with("--out="):
 			out_dir = arg.substr(6)
@@ -18,6 +19,8 @@ func _ready() -> void:
 			weapon = int(arg.substr(9))
 		elif arg.begins_with("--atk="):
 			atk = int(arg.substr(6))
+		elif arg == "--equip":
+			do_equip = true
 		elif arg == "--block":
 			do_block = true
 		elif arg == "--feint":
@@ -54,6 +57,12 @@ func _ready() -> void:
 		feint_at = float(p.weapon["windup"]) * 0.55
 		var w := feint_at
 		fracs = [w * 0.9 / total, (w + 0.04) / total, (w + 0.1) / total, (w + 0.16) / total, (w + 0.24) / total, (w + 0.45) / total]
+	if do_equip:
+		p.set_weapon((weapon + 1) % 6)
+		p.set_weapon(weapon)
+		fracs = []
+		for t in [0.03, 0.1, 0.18, 0.26, 0.36, 0.6]:
+			fracs.append(t / total)
 	if do_block:
 		p.set_block(true)
 	if atk >= 0:

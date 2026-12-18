@@ -8,6 +8,8 @@ var viewmodel: Node3D
 var hand: Node3D
 var weapon_node: Node3D
 var fp_leg: Node3D
+var equip_t := 1.0
+const EQUIP_TIME := 0.5
 const LEG_HIDDEN := Vector3(0.12, -1.25, -0.3)
 var model: KayCharacter
 var trail: WeaponTrail
@@ -124,6 +126,7 @@ func _on_weapon_changed() -> void:
 		forearms[1].visible = two
 		uppers[1].visible = two
 	Game.set_layers(weapon_node, 4)
+	equip_t = 0.0   # a arma sobe da parte de baixo da tela
 	if model:
 		model.set_weapon(weapon)
 		model.set_layers(2)
@@ -218,8 +221,16 @@ func _update_visuals(delta: float) -> void:
 		jolt += Vector3(0.02, 0.05, 0.09)    # a arma quica de volta
 	_was_rebound = rebound
 	var kick_aside := _update_kick_leg()
-	viewmodel.position = viewmodel.position.lerp(Vector3(0.05, -1.6 * 0.6 - 0.08 - run_tilt * 0.05 * (1.0 + h), -0.35) + bob + kick_aside, minf(1.0, 20.0 * delta)) + jolt
-	viewmodel.rotation = viewmodel.rotation.lerp(Vector3(look_sway.y + run_tilt * 0.12, look_sway.x - run_tilt * 0.25, -look_sway.x * 0.5 - run_tilt * 0.18), minf(1.0, 8.0 * delta))
+	# sacar a arma: vem de baixo, girada, e assenta na guarda
+	var draw := Vector3.ZERO
+	var draw_rot := Vector3.ZERO
+	if equip_t < 1.0:
+		equip_t = minf(1.0, equip_t + delta / (EQUIP_TIME * (1.0 + 0.3 * h)))
+		var e := 1.0 - pow(1.0 - equip_t, 3.0)
+		draw = Vector3(0.05, -0.45, 0.1) * (1.0 - e)
+		draw_rot = Vector3(-0.9, 0.0, -0.5) * (1.0 - e)
+	viewmodel.position = viewmodel.position.lerp(Vector3(0.05, -1.6 * 0.6 - 0.08 - run_tilt * 0.05 * (1.0 + h), -0.35) + bob + kick_aside + draw, minf(1.0, 20.0 * delta) if equip_t >= 1.0 else 1.0) + jolt
+	viewmodel.rotation = viewmodel.rotation.lerp(Vector3(look_sway.y + run_tilt * 0.12, look_sway.x - run_tilt * 0.25, -look_sway.x * 0.5 - run_tilt * 0.18) + draw_rot, minf(1.0, 8.0 * delta) if equip_t >= 1.0 else 1.0)
 
 	# a câmera acompanha o golpe (inclina no corte, mergulha no golpe por cima)
 	var roll := 0.0
