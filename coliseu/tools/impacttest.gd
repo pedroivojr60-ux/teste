@@ -74,6 +74,7 @@ func _ready() -> void:
 		while tt < 0.3:
 			for b in [a, t]:
 				b.model.animate(b, DT)
+			await get_tree().process_frame
 			tt += DT
 		a.try_attack(atk)
 		tt = 0.0
@@ -81,6 +82,7 @@ func _ready() -> void:
 			for b in [a, t]:
 				b._update_combat(DT)
 				b.model.animate(b, DT)
+			await get_tree().process_frame
 			tt += DT
 		print("par %d t=%.2f estado=%d impacto=%s" % [i, TIMES[i], a.state, a.impact_stop])
 	cam.position = Vector3(0, 1.3, 11.5)

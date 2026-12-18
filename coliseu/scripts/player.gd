@@ -285,3 +285,10 @@ func _on_died() -> void:
 	tw.set_parallel(true)
 	tw.tween_property(head, "position:y", 0.35, 0.8).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
 	tw.tween_property(head, "rotation:z", 1.2, 0.8)
+
+
+## Parte da arma que acerta: a lâmina inteira (corte) ou só a cabeça (impacto).
+func weapon_hit_segment() -> Array:
+	if model == null:
+		return []
+	return model.weapon_segment(0.62 if is_blunt() else 0.18, 1.0)

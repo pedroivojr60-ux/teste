@@ -23,7 +23,8 @@ const KICK_COST := 15.0
 const SLASH_ARC := 80.0         # graus para cada lado no corte horizontal
 const BODY_RADIUS := 0.45
 const WINDUP_MULT := [1.0, 1.15, 0.85]
-const REACH_BONUS := [0.0, 0.0, 0.3]
+const REACH_BONUS := [0.0, 0.0, 0.1]
+const HIT_RADIUS := 0.34      # raio do corpo para o acerto pela lâmina (com folga)
 
 var team := 0
 var display_name := "Lutador"
@@ -199,6 +200,7 @@ func _enter(st: State, duration := -1.0) -> void:
 		hit_list.clear()
 		did_hit = false
 		sweep_prev = _sweep_angle(0.0)
+		_seg_prev = weapon_hit_segment()
 		if attack != Atk.KICK:
 			var heavy: bool = float(weapon["windup"]) >= 0.5
 			Game.play_sfx("whoosh_heavy" if heavy else "whoosh", global_position + Vector3(0, 1.3, 0), -4.0)
@@ -281,7 +283,62 @@ func _damage() -> float:
 	return d
 
 
+var _seg_prev: Array = []
+
+
+## Sobrescrito por Player e Bot: segmento global da parte da arma que acerta.
+func weapon_hit_segment() -> Array:
+	return []
+
+
+static func _seg_seg_dist(p1: Vector3, q1: Vector3, p2: Vector3, q2: Vector3) -> float:
+	# distância entre dois segmentos (amostrada: suficiente para o acerto)
+	var best := 1e9
+	for i in 7:
+		var a := p1.lerp(q1, i / 6.0)
+		best = minf(best, a.distance_to(Geometry3D.get_closest_point_to_segment(a, p2, q2)))
+	for i in 7:
+		var b := p2.lerp(q2, i / 6.0)
+		best = minf(best, b.distance_to(Geometry3D.get_closest_point_to_segment(b, p1, q1)))
+	return best
+
+
+## Acerto pela posição real da arma: a lâmina varre o espaço entre o quadro
+## anterior e o atual; acerta quem estiver encostado nessa faixa.
+func _blade_hits() -> Array:
+	var seg := weapon_hit_segment()
+	if seg.is_empty():
+		return []
+	if _seg_prev.is_empty():
+		_seg_prev = seg
+	var out := []
+	for node in get_tree().get_nodes_in_group("fighters"):
+		var o := node as Fighter
+		if o == null or o == self or o.team == team or o.is_dead() or hit_list.has(o):
+			continue
+		if o.global_position.distance_to(global_position) > 4.0:
+			continue
+		var c0 := o.global_position + Vector3(0, 0.25, 0)
+		var c1 := o.global_position + Vector3(0, 1.8, 0)
+		for k in 4:
+			var u := k / 3.0
+			var a: Vector3 = (_seg_prev[0] as Vector3).lerp(seg[0], u)
+			var b: Vector3 = (_seg_prev[1] as Vector3).lerp(seg[1], u)
+			if _seg_seg_dist(a, b, c0, c1) < HIT_RADIUS:
+				out.append(o)
+				break
+	_seg_prev = seg
+	return out
+
+
 func _check_hits() -> void:
+	if attack != Atk.KICK:
+		var seg_test := weapon_hit_segment()
+		if not seg_test.is_empty():
+			for o in _blade_hits():
+				if _resolve_hit(o, progress(), true):
+					return
+			return
 	var p := progress()
 	var cur := _sweep_angle(p)
 	var r := reach()
@@ -309,33 +366,41 @@ func _check_hits() -> void:
 			hit = p >= 0.3 and absf(ang) <= cone + margin
 		if not hit:
 			continue
-		hit_list.append(o)
-		var result := o.receive_hit(self, _damage(), attack)
-		if result == "parry":
-			_enter_stagger(0.75)
-			was_parried = true
-			velocity += global_transform.basis.z * 3.0   # cambaleia para trás
+		if _resolve_hit(o, p):
 			return
-		if result == "block":
-			rebound = true
-			velocity += global_transform.basis.z * 1.0
-			_enter(State.RECOVERY, float(weapon["recovery"]) * 0.8)
-			return
-		if result == "hit":
-			did_hit = true
-			landed_hit.emit(self, o, _damage())
-			if attack != Atk.KICK and is_blunt():
-				# impacto: a arma segue até encostar no alvo e para ali (sem atravessar)
-				var contact := 0.55
-				if attack == Atk.OVERHEAD:
-					contact = 0.62
-				elif attack == Atk.STAB:
-					contact = 0.75
-				impact_pending = maxf(p, contact)
-				return
-			# lâmina: atravessa e segue, mas perde velocidade por um instante
-			cut_drag = 0.08 + 0.03 * weight_f()
 	sweep_prev = cur
+
+
+## Aplica o golpe em `o`. Devolve true se o golpe acabou ali (defesa, aparada, impacto).
+func _resolve_hit(o: Fighter, p: float, exact := false) -> bool:
+	hit_list.append(o)
+	var result := o.receive_hit(self, _damage(), attack)
+	if result == "parry":
+		_enter_stagger(0.75)
+		was_parried = true
+		velocity += global_transform.basis.z * 3.0   # cambaleia para trás
+		return true
+	if result == "block":
+		rebound = true
+		velocity += global_transform.basis.z * 1.0
+		_enter(State.RECOVERY, float(weapon["recovery"]) * 0.8)
+		return true
+	if result == "hit":
+		did_hit = true
+		landed_hit.emit(self, o, _damage())
+		if attack != Atk.KICK and is_blunt():
+			# impacto: a arma segue até encostar no alvo e para ali (sem atravessar)
+			var contact := 0.55
+			if attack == Atk.OVERHEAD:
+				contact = 0.62
+			elif attack == Atk.STAB:
+				contact = 0.75
+			# pela lâmina o contato é exato; sem ela, estima pelo tipo de golpe
+			impact_pending = p if exact else maxf(p, contact)
+			return true
+		# lâmina: atravessa e segue, mas perde velocidade por um instante
+		cut_drag = 0.08 + 0.03 * weight_f()
+	return false
 
 
 ## Recebe um golpe. Retorna "hit", "block", "parry" ou "none".

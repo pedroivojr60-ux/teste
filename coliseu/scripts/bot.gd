@@ -139,7 +139,8 @@ func _think(delta: float) -> void:
 		strafe_timer = randf_range(1.0, 2.5)
 		if randf() < 0.4:
 			strafe_dir = -strafe_dir
-	var ideal: float = (float(weapon["reach"]) - 0.25) if aggressive else 4.2
+	# a lâmina precisa encostar de verdade: fica um pouco dentro do alcance
+	var ideal: float = (float(weapon["reach"]) - 0.45) if aggressive else 4.2
 	var side := Vector3(-dirn.z, 0, dirn.x) * strafe_dir
 	if dist > ideal + 0.4:
 		wish = dirn + side * 0.25
@@ -195,7 +196,7 @@ func _attack_logic(target: Fighter, dist: float, delta: float) -> void:
 			feint()
 	if blocking or pending_block or state != State.IDLE:
 		return
-	var in_range := dist < float(weapon["reach"]) + 0.5
+	var in_range := dist < float(weapon["reach"]) - 0.05
 	# contra-ataque depois de aparar
 	if riposte_timer > 0.0 and in_range and randf() < skill:
 		try_attack(_pick_attack(target))
@@ -276,3 +277,10 @@ func _on_died() -> void:
 	tw.tween_interval(5.0)
 	tw.tween_property(model, "position:y", -1.2, 2.0)
 	tw.tween_callback(queue_free)
+
+
+## Parte da arma que acerta: a lâmina inteira (corte) ou só a cabeça (impacto).
+func weapon_hit_segment() -> Array:
+	if model == null:
+		return []
+	return model.weapon_segment(0.62 if is_blunt() else 0.18, 1.0)

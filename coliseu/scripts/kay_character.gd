@@ -268,6 +268,14 @@ func _drop_weapon(f: Fighter) -> void:
 
 
 ## Ponta e base da lâmina no mundo (para o rastro do golpe).
+## Segmento da arma (global) entre duas frações do comprimento (0 = cabo, 1 = ponta).
+func weapon_segment(from_f: float, to_f: float) -> Array:
+	if weapon_node == null or not is_instance_valid(weapon_node) or not weapon_node.is_inside_tree():
+		return []
+	var t := weapon_node.global_transform
+	return [t * Vector3(0, weapon_tip * from_f, 0), t * Vector3(0, weapon_tip * to_f, 0)]
+
+
 func blade_points() -> Array:
 	if weapon_node == null:
 		return []
