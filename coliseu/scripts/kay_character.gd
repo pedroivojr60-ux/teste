@@ -422,7 +422,7 @@ func animate(f: Fighter, delta: float) -> void:
 var _leg_bones: Array[int] = []
 var _pelvis := -1
 var _loco_w := 0.0
-var _loco_time := 0.0
+var _loco_phase := 0.0   # fase do ciclo de passos (0..1), igual para todas as animações de passo
 var _loco_tracks := {}   # nome da animação -> {osso: trilha}
 
 
@@ -510,11 +510,15 @@ func _overlay_legs(f: Fighter, delta: float) -> void:
 	if pick.is_empty():
 		return
 	var a_name: String = pick[0]
-	_loco_time += delta * float(pick[1])
-	if _loco_w <= 0.001 or not ap.has_animation(a_name):
+	if not ap.has_animation(a_name):
 		return
 	var a := ap.get_animation(a_name)
-	var t := fmod(_loco_time, a.length)
+	# fase normalizada: ao trocar de animação (andar/correr/lado), o pé de
+	# apoio continua o mesmo, mesmo com ciclos de durações diferentes
+	_loco_phase = fmod(_loco_phase + delta * float(pick[1]) / a.length, 1.0)
+	if _loco_w <= 0.001:
+		return
+	var t := _loco_phase * a.length
 	var tracks := _tracks_for(a_name, a)
 	var w := _loco_w * _loco_w * (3.0 - 2.0 * _loco_w)
 	for b in _leg_bones + [_pelvis]:
@@ -748,7 +752,7 @@ func _locomotion(f: Fighter) -> void:
 			var a_name: String = pick[0]
 			if _anim != a_name:
 				_play(a_name, 0.2, float(pick[1]))
-				ap.seek(fmod(_loco_time, ap.get_animation(a_name).length), false)
+				ap.seek(_loco_phase * ap.get_animation(a_name).length, false)
 			ap.speed_scale = float(pick[1])
 			return
 	var v := f.global_transform.basis.inverse() * f.velocity
