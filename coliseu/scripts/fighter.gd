@@ -152,6 +152,10 @@ func set_block(on: bool, allow_feint := false) -> void:
 		if state == State.WINDUP and allow_feint:
 			if not feint():
 				return
+		# dá para sair da recuperação direto para a defesa (depois do primeiro terço)
+		if state == State.RECOVERY and state_time > state_duration * 0.35:
+			queued_attack = -1
+			_enter(State.IDLE)
 		if state != State.IDLE or stamina <= 1.0:
 			return
 		blocking = true

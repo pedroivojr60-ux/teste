@@ -17,6 +17,7 @@ var watching_attack := false
 var pending_block := false
 var reaction_timer := 0.0
 var block_hold := 0.0
+var dodge_timer := 0.0      # recuando de um chute
 var feint_timer := -1.0
 var wish := Vector3.ZERO
 var target_override: Fighter = null
@@ -148,6 +149,9 @@ func _think(delta: float) -> void:
 		wish = -dirn * 0.8 + side * 0.4
 	else:
 		wish = side * (0.6 if aggressive else 0.4)
+	if dodge_timer > 0.0:
+		dodge_timer -= delta
+		wish = -dirn + side * 0.3
 	for node in get_tree().get_nodes_in_group("fighters"):
 		var o := node as Fighter
 		if o == self or o == null or o.team != team or o.is_dead():
@@ -163,27 +167,47 @@ func _think(delta: float) -> void:
 func _defend(target: Fighter, dist: float, delta: float) -> void:
 	var t_rel := target.to_local(global_position)
 	var target_facing_me := absf(rad_to_deg(atan2(-t_rel.x, -t_rel.z))) < 50.0
-	var threatened := target.state == State.WINDUP and target.attack != Atk.KICK \
-		and dist < target.reach() + 1.0 and target_facing_me
-	if threatened and not watching_attack and state != State.RELEASE:
+	var attacking := target.state == State.WINDUP or target.state == State.RELEASE
+	var in_reach := dist < target.reach() + 0.6
+	# chute vindo: defender não adianta (quebra a guarda); os bons recuam
+	if target.state == State.WINDUP and target.attack == Atk.KICK and in_reach:
+		if blocking and randf() < skill * delta * 8.0:
+			set_block(false)
+			dodge_timer = 0.4
+		pending_block = false
+		return
+	var threatened := attacking and target.attack != Atk.KICK and in_reach and target_facing_me
+	if threatened and not watching_attack:
 		watching_attack = true
-		if randf() < 0.1 + skill * 0.8:
-			var remaining := target.state_duration - target.state_time
-			var react := lerpf(0.38, 0.12, skill) + randf() * 0.1
-			reaction_timer = maxf(react, remaining - randf_range(0.06, 0.45))
+		var chance := 0.25 + skill * 0.65
+		if target.state == State.RELEASE:
+			chance *= 0.45   # percebeu tarde
+		var enemy_left := target.state_duration - target.state_time if target.state == State.WINDUP else 0.0
+		# eu acerto primeiro? então sigo no golpe (troca a meu favor)
+		var mine_first := state == State.WINDUP and attack != Atk.KICK \
+			and (state_duration - state_time) + 0.06 < enemy_left and dist < reach()
+		if not mine_first and randf() < chance:
+			var react := lerpf(0.34, 0.1, skill) + randf() * 0.08
+			# os habilidosos esperam para levantar a guarda perto do impacto (aparada)
+			var wait := enemy_left - lerpf(0.4, 0.12, skill) - randf() * 0.1
+			reaction_timer = maxf(react, wait)
 			pending_block = true
-	if target.state != State.WINDUP and target.state != State.RELEASE:
+	if not attacking:
 		watching_attack = false
+		pending_block = false
 
 	if pending_block:
 		reaction_timer -= delta
 		if reaction_timer <= 0.0:
-			pending_block = false
 			set_block(true, true)
-			block_hold = 0.45
+			if blocking:
+				pending_block = false
+				block_hold = 0.35
+			elif not threatened:
+				pending_block = false   # a chance passou
 	if blocking:
 		block_hold -= delta
-		if target.state == State.WINDUP or target.state == State.RELEASE:
+		if attacking and in_reach:
 			block_hold = maxf(block_hold, 0.12)
 		if block_hold <= 0.0:
 			set_block(false)
