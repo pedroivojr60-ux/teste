@@ -136,7 +136,11 @@ func _ready() -> void:
 			var err := absf(wrapf(mov_a - anim_a, -180.0, 180.0)) if mov_a != INF and anim_a != INF else -1.0
 			data.append([fw, fl, an, ph, b.state, err])
 			if cam:
-				cam.position = b.position + Vector3(3.4, 1.3, 2.3)
+				# LOCO_CAM=frente: câmera de frente para o corpo (vê o passo lateral)
+				if OS.get_environment("LOCO_CAM") == "frente":
+					cam.position = b.position + b.global_transform.basis * Vector3(0.6, 1.2, -4.2)
+				else:
+					cam.position = b.position + Vector3(3.4, 1.3, 2.3)
 				cam.look_at(b.position + Vector3(0, 0.75, 0))
 				await RenderingServer.frame_post_draw
 				get_viewport().get_texture().get_image().save_png(shots.path_join("f_%04d.png" % data.size()))

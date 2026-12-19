@@ -135,11 +135,18 @@ const BLOCK_2H := {"g": Vector3(-0.3, 1.32, 0.74), "d": Vector3(0.34, 0.92, 0.14
 ## t = duração do ciclo, duty = fração do ciclo com o pé no chão,
 ## dir = direção do movimento (+Z frente, -X direita), h = altura do passo,
 ## drop = quanto o quadril desce, bob = sobe-desce, lean = inclinação do tronco.
+## Passo lateral: largura mínima entre os pés (pés juntos, sem encostar), em
+## metros; a passada por ciclo é v·t. Parte do ciclo com o pé no ar.
+const STEP_W0 := 0.22
+const STEP_T := 0.3
+const STEP_SWING := 0.36
 const GAITS := {
 	"Walking_A": {"v": 2.3, "t": 0.66, "duty": 0.56, "dir": Vector3(0, 0, 1), "h": 0.12, "drop": 0.05, "bob": 0.03, "lean": 0.07, "sway": 0.13},
 	"Walking_Backwards": {"v": 2.2, "t": 0.7, "duty": 0.58, "dir": Vector3(0, 0, -1), "h": 0.08, "drop": 0.06, "bob": 0.02, "lean": -0.03, "sway": 0.08},
-	"Walking_Strafe_Left": {"v": 2.4, "t": 0.45, "duty": 0.6, "lag": 0.8, "dir": Vector3(1, 0, 0), "h": 0.09, "drop": 0.08, "bob": 0.03, "lean": 0.02, "sway": 0.0, "roll": 0.06},
-	"Walking_Strafe_Right": {"v": 2.4, "t": 0.45, "duty": 0.6, "lag": 0.8, "dir": Vector3(-1, 0, 0), "h": 0.09, "drop": 0.08, "bob": 0.03, "lean": 0.02, "sway": 0.0, "roll": 0.06},
+	# passo lateral "abre-e-junta": o pé do lado do movimento abre, o outro vem
+	# fechar; sempre um pé no chão, com apoio duplo entre os passos (sem pulinho)
+	"Walking_Strafe_Left": {"step": true, "v": 2.4, "t": STEP_T, "dir": Vector3(1, 0, 0), "h": 0.06, "drop": 0.11, "bob": 0.03, "lean": 0.02, "sway": 0.0, "roll": 0.025},
+	"Walking_Strafe_Right": {"step": true, "v": 2.4, "t": STEP_T, "dir": Vector3(-1, 0, 0), "h": 0.06, "drop": 0.11, "bob": 0.03, "lean": 0.02, "sway": 0.0, "roll": 0.025},
 	"Running_A": {"v": 6.0, "t": 0.6, "duty": 0.34, "dir": Vector3(0, 0, 1), "h": 0.32, "drop": 0.13, "bob": 0.07, "lean": 0.26, "sway": 0.22, "tuck": 0.18},
 	"Running_Strafe_Left": {"v": 4.5, "t": 0.42, "duty": 0.45, "lag": 0.88, "dir": Vector3(1, 0, 0), "h": 0.15, "drop": 0.12, "bob": 0.06, "lean": 0.06, "sway": 0.0, "roll": 0.1},
 	"Running_Strafe_Right": {"v": 4.5, "t": 0.42, "duty": 0.45, "lag": 0.88, "dir": Vector3(-1, 0, 0), "h": 0.15, "drop": 0.12, "bob": 0.06, "lean": 0.06, "sway": 0.0, "roll": 0.1},
@@ -657,6 +664,8 @@ func _arm(side: String, grip: Vector3, wb: Basis, wep: Transform3D, pole: Vector
 ## Põe quadril e pernas na fase `u` (0..1) do ciclo de passos. Devolve
 ## (inclinação, giro) extras para o tronco.
 func _gait(gp: Dictionary, u: float) -> Vector2:
+	if gp.get("step", false):
+		return _side_step(gp, u)
 	var pel := sk.find_bone("pelvis")
 	var dir: Vector3 = gp["dir"]
 	var duty: float = gp["duty"]
@@ -711,6 +720,54 @@ func _gait(gp: Dictionary, u: float) -> Vector2:
 		_leg(side, target, pitch)
 	# o tronco gira ao contrário do quadril e inclina no sentido do movimento
 	return Vector2(float(gp["lean"]) * (1.0 if dir.z >= 0.0 else 1.0), -sway * 0.8)
+
+
+## Posição (ao longo da direção do passo, em metros, no mundo) dos pés no
+## passo abre-e-junta: o pé da frente abre de 0 a STEP_SWING do ciclo, o de
+## trás fecha de 0,5 a 0,5+STEP_SWING; no resto, os dois ficam apoiados.
+func _step_world(u: float, d: float) -> Vector2:
+	var e1 := smoothstep(0.0, 1.0, clampf(u / STEP_SWING, 0.0, 1.0))
+	var e2 := smoothstep(0.0, 1.0, clampf((u - 0.5) / STEP_SWING, 0.0, 1.0))
+	return Vector2(STEP_W0 * 0.5 + d * e1, -STEP_W0 * 0.5 + d * e2)
+
+
+func _side_step(gp: Dictionary, u: float) -> Vector2:
+	var pel := sk.find_bone("pelvis")
+	var dir: Vector3 = gp["dir"]
+	var d := float(gp["v"]) * float(gp["t"])          # passada por ciclo (m)
+	var rest_y := sk.get_bone_global_rest(pel).origin.y
+	# o corpo anda em velocidade constante; centraliza os pés sob o quadril
+	var c := 0.0
+	for i in 64:
+		var q := (i + 0.5) / 64.0
+		var w := _step_world(q, d)
+		c += (w.x + w.y) * 0.5 - d * q
+	c /= 64.0
+	var fw := _step_world(u, d)
+	var lead_x := fw.x - d * u - c
+	var trail_x := fw.y - d * u - c
+	# o quadril desce um pouco quando os pés estão abertos (geometria da perna)
+	var open := (fw.x - fw.y - STEP_W0) / maxf(d, 0.001)
+	var bob := -float(gp["bob"]) * open
+	gait_bob = bob
+	hips = Vector3(0, rest_y - float(gp["drop"]) + bob, 0)
+	# o peso passa para o pé de apoio: leve inclinação lateral do quadril
+	var roll := float(gp.get("roll", 0.0)) * signf(dir.x) * (open - 0.5)
+	g[pel] = Quaternion(Vector3.FORWARD, roll) * sk.get_bone_global_rest(pel).basis.get_rotation_quaternion()
+	var ankle_y := sk.get_bone_global_rest(sk.find_bone("foot_L")).origin.y
+	var h := float(gp["h"])
+	for side in ["L", "R"]:
+		var lead: bool = (side == "L") == (dir.x > 0.0)
+		var x := lead_x if lead else trail_x
+		var w := clampf((u if lead else u - 0.5) / STEP_SWING, 0.0, 1.0)
+		var lift := h * sin(PI * w) if w > 0.0 and w < 1.0 else 0.0
+		# fica levemente escalonado: o pé de trás um pouco recuado (base de luta)
+		var z := 0.02 + (0.04 if lead else -0.04)   # unidades do esqueleto
+		var target := Vector3(x * signf(dir.x) / BlockyBody.S, ankle_y + lift, z)
+		_leg(side, target, 0.0)
+		if side == "L":
+			gait_swing = clampf(x / maxf(d * 0.5, 0.001), -1.0, 1.0)
+	return Vector2(float(gp["lean"]), 0.0)
 
 
 ## Braços na locomoção: o braço livre balança ao contrário da perna, a arma
