@@ -9,7 +9,7 @@ extends Node3D
 ## Uso: ... res://tools/locotest.tscn
 const DT := 1.0 / 60.0
 const SCEN := ["frente", "tras", "lado_esq", "lado_dir", "diag_frente", "diag_tras",
-	"andar_correr", "correr_andar", "mudancas_rapidas", "pos_combate"]
+	"andar_correr", "correr_andar", "mudancas_rapidas", "pos_combate", "circulo"]
 
 func _target(name: String, t: float) -> Vector3:
 	match name:
@@ -34,6 +34,8 @@ func _target(name: String, t: float) -> Vector3:
 			return dirs[int(t / 0.35) % dirs.size()]
 		"pos_combate":
 			return Vector3(0, 0, -2.3)
+		"circulo":
+			return Vector3.ZERO   # calculado no laço (depende da posição)
 	return Vector3.ZERO
 
 
@@ -88,6 +90,15 @@ func _ready() -> void:
 		var attacked := false
 		while t < 4.0:
 			var want := _target(name, t)
+			if name == "circulo":
+				var c := Vector3(0, 0, -2.5)
+				var rad := b.position - c
+				rad.y = 0.0
+				var r := maxf(rad.length(), 0.01)
+				var tang := Vector3(-rad.z, 0, rad.x) / r
+				var r_want := 2.5 + 0.5 * sin(t * 2.3)
+				want = tang * 4.1 + rad / r * clampf((r_want - r) * 3.0, -1.5, 1.5)
+				b.rotation.y = atan2(-(c - b.position).x, -(c - b.position).z)
 			var k := 1.0 - exp(-12.0 * DT)
 			b.velocity.x = lerpf(b.velocity.x, want.x, k)
 			b.velocity.z = lerpf(b.velocity.z, want.z, k)
@@ -107,7 +118,15 @@ func _ready() -> void:
 				fl.append(p - b.global_position)
 			var an := ap.current_animation
 			var ph := ap.current_animation_position / maxf(ap.current_animation_length, 0.001) if an != "" else -1.0
-			data.append([fw, fl, an, ph, b.state])
+			var lv := b.global_transform.basis.inverse() * b.velocity
+			var mov_a := rad_to_deg(atan2(lv.x, -lv.z)) if Vector2(lv.x, lv.z).length() > 0.5 else INF
+			var anim_a := INF
+			if an.contains("Strafe_Right"): anim_a = 90.0
+			elif an.contains("Strafe_Left"): anim_a = -90.0
+			elif an.contains("Backwards"): anim_a = 180.0
+			elif an.contains("Walking_A") or an.contains("Running_A"): anim_a = 0.0
+			var err := absf(wrapf(mov_a - anim_a, -180.0, 180.0)) if mov_a != INF and anim_a != INF else -1.0
+			data.append([fw, fl, an, ph, b.state, err])
 			if cam:
 				cam.position = b.position + Vector3(3.4, 1.3, 2.3)
 				cam.look_at(b.position + Vector3(0, 0.75, 0))
@@ -160,6 +179,18 @@ func _ready() -> void:
 					var q1: Vector3 = data[k2][0][j]
 					if q0.y < min_y + 0.03 and q1.y < min_y + 0.03:
 						troca_cm += Vector2(q1.x - q0.x, q1.z - q0.z).length() * 100.0
+		var e_sum := 0.0
+		var e_n := 0
+		var e_max := 0.0
+		var e_bad := 0.0
+		for d in data:
+			if float(d[5]) >= 0.0:
+				e_sum += float(d[5])
+				e_n += 1
+				e_max = maxf(e_max, float(d[5]))
+				if float(d[5]) > 55.0:
+					e_bad += DT
+		print("DIRECAO %-17s erro_medio=%4.1f°  erro_max=%4.1f°  tempo_erro_acima_55=%.2f s" % [name, e_sum / maxf(e_n, 1), e_max, e_bad])
 		print("APOIO %-17s pe_apoio_por_troca=%5.1f cm" % [name, troca_cm / maxf(n_trocas, 1)])
 		print("LOCO %-17s trocas=%3d  salto_fase=%.2f  pulo_pe=%5.1f cm  deslize=%5.1f cm/s" % [name, trocas, salto_fase, pulo * 100.0, 100.0 * slide_sum / maxf(slide_n, 1)])
 	get_tree().quit()

@@ -403,6 +403,7 @@ func animate(f: Fighter, delta: float) -> void:
 	# a animação é avançada aqui, para as pernas poderem ser sobrepostas
 	if ap.callback_mode_process != AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_MANUAL:
 		ap.callback_mode_process = AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_MANUAL
+	_update_loco_choice(f, delta)
 	_animate(f, delta)
 	var sp := ap.speed_scale
 	ap.speed_scale = sp * f.anim_rate
@@ -596,6 +597,61 @@ func _tracks_for(a_name: String, a: Animation) -> Dictionary:
 	return d
 
 
+# ---------------------------------------------------------------- Escolha com margem
+# Direção (frente / lado / trás) e andar/correr com limites de entrada e saída
+# diferentes (histerese), para a animação não ficar piscando quando a direção
+# oscila perto do limite. Limites de antes: 50,2° (|lado| > 1,2 × |frente|) e
+# 129,8°; 4,2 m/s de lado e 5,2 m/s para a frente (entrada na corrida).
+var _loco_cat := "F"            # F, B, L, R
+var _loco_run := false
+var _loco_dir := Vector2.ZERO   # direção local filtrada (x = lado, y = frente)
+const DIR_EDGE := 50.2          # limites de antes (sem margem)
+const DIR_BACK := 129.8
+# margem assimétrica, sempre a favor da animação mais fiel à direção real:
+# sai da frente para o lado só 1,8° depois do limite antigo, e volta do lado
+# para a frente a 45° (onde as duas animações erram igual). Trás: espelhado.
+const FWD_TO_SIDE := 52.0
+const SIDE_TO_FWD := 45.0
+const BACK_TO_SIDE := 128.0
+const SIDE_TO_BACK := 135.0
+const DIR_FILTER := 0.1         # s; só tira o tremor da direção
+const DIR_SNAP := 15.0          # mudança maior que isso é real: responde na hora
+const RUN_EXIT := 0.4           # volta a andar 0,4 m/s abaixo do limite de correr
+
+
+func _update_loco_choice(f: Fighter, delta: float) -> void:
+	var v := f.global_transform.basis.inverse() * f.velocity
+	var d := Vector2(v.x, -v.z)
+	var spd := d.length()
+	if spd < 0.35:
+		_loco_dir = Vector2.ZERO   # parado: ao voltar a andar, começa da direção real
+		return
+	d /= spd
+	if _loco_dir == Vector2.ZERO or delta <= 0.0 or _loco_dir.dot(d) < cos(deg_to_rad(DIR_SNAP)):
+		_loco_dir = d
+	else:
+		_loco_dir = _loco_dir.lerp(d, 1.0 - exp(-delta / DIR_FILTER)).normalized()
+	var a := rad_to_deg(atan2(_loco_dir.x, _loco_dir.y))   # 0 = frente, ±90 = lado, 180 = trás
+	var lat := _loco_cat == "L" or _loco_cat == "R"
+	var b1 := FWD_TO_SIDE if _loco_cat == "F" else (SIDE_TO_FWD if lat else DIR_EDGE)
+	var b2 := BACK_TO_SIDE if _loco_cat == "B" else (SIDE_TO_BACK if lat else DIR_BACK)
+	var cat := "F" if absf(a) < b1 else ("B" if absf(a) > b2 else ("R" if a > 0.0 else "L"))
+	var was_lat := lat
+	_loco_cat = cat
+	lat = cat == "L" or cat == "R"
+	var edge := 4.2 if lat else 5.2
+	if cat == "B":
+		_loco_run = false
+	else:
+		# começa a correr no limite de antes; só volta a andar um pouco abaixo dele.
+		# (a corrida aceita velocidade menor sem escorregar; a caminhada tem ritmo
+		# limitado e não acompanha o corpo acima do limite)
+		if lat != was_lat:
+			_loco_run = spd > edge   # mudou de direção: decide pelo limite de antes
+		else:
+			_loco_run = spd > edge - RUN_EXIT if _loco_run else spd > edge
+
+
 ## Qual animação de passos combina com a velocidade (vazio = parado).
 func _loco_pick(f: Fighter) -> Array:
 	var v := f.global_transform.basis.inverse() * f.velocity
@@ -613,21 +669,20 @@ func _loco_pick(f: Fighter) -> Array:
 			var n2 := "Walking_Strafe_Left" if _turn_rate > 0.0 else "Walking_Strafe_Right"
 			return [_m(n2), clampf(absf(_turn_rate) / 3.0, 0.6, 1.5)]
 		return []
-	var fwd := -v.z
-	var side := v.x
 	var n := ""
 	var rate := 1.0
-	if absf(side) > absf(fwd) * 1.2:
-		if spd < 4.2:
+	if _loco_cat == "L" or _loco_cat == "R":
+		var side := 1.0 if _loco_cat == "R" else -1.0
+		if not _loco_run:
 			n = "Walking_Strafe_Right" if side > 0.0 else "Walking_Strafe_Left"
 			rate = clampf(spd / 2.4, 0.5, 1.7)
 		else:
 			n = "Running_Strafe_Right" if side > 0.0 else "Running_Strafe_Left"
 			rate = clampf(spd / 4.5, 0.5, 1.4)
-	elif fwd < 0.0:
+	elif _loco_cat == "B":
 		n = "Walking_Backwards"
 		rate = clampf(spd / 2.2, 0.6, 1.6)
-	elif spd > 5.2:
+	elif _loco_run:
 		n = "Running_A"
 		rate = clampf(spd / 6.0, 0.7, 1.4)
 	else:
