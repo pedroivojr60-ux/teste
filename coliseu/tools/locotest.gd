@@ -38,6 +38,28 @@ func _target(name: String, t: float) -> Vector3:
 
 
 func _ready() -> void:
+	var shots := OS.get_environment("LOCO_SHOTS")   # pasta: grava cada quadro (vídeo)
+	var cam: Camera3D = null
+	if shots != "":
+		var env := WorldEnvironment.new()
+		env.environment = Environment.new()
+		env.environment.background_mode = Environment.BG_COLOR
+		env.environment.background_color = Color(0.55, 0.62, 0.7)
+		env.environment.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+		env.environment.ambient_light_color = Color(0.7, 0.68, 0.65)
+		add_child(env)
+		var sun := DirectionalLight3D.new()
+		sun.rotation_degrees = Vector3(-55, 140, 0)
+		add_child(sun)
+		add_child(Game.box(Vector3(40, 0.1, 40), Color(0.78, 0.7, 0.55), Vector3(0, -0.05, 0)))
+		# grade no chão a cada 0,5 m: deixa ver se o pé apoiado escorrega
+		for gi in range(-40, 41):
+			add_child(Game.box(Vector3(40, 0.012, 0.025), Color(0.35, 0.3, 0.24), Vector3(0, 0.002, gi * 0.5)))
+			add_child(Game.box(Vector3(0.025, 0.012, 40), Color(0.35, 0.3, 0.24), Vector3(gi * 0.5, 0.002, 0)))
+		cam = Camera3D.new()
+		add_child(cam)
+		cam.current = true
+		cam.fov = 38
 	var b := Bot.new()
 	b.setup(0, 0.5, "cavaleiro", "a", 100.0)
 	add_child(b)
@@ -86,6 +108,11 @@ func _ready() -> void:
 			var an := ap.current_animation
 			var ph := ap.current_animation_position / maxf(ap.current_animation_length, 0.001) if an != "" else -1.0
 			data.append([fw, fl, an, ph, b.state])
+			if cam:
+				cam.position = b.position + Vector3(3.4, 1.3, 2.3)
+				cam.look_at(b.position + Vector3(0, 0.75, 0))
+				await RenderingServer.frame_post_draw
+				get_viewport().get_texture().get_image().save_png(shots.path_join("f_%04d.png" % data.size()))
 			if OS.get_environment("LOCO_DUMP") != "":
 				print("D %.3f %s %.3f L=(%.3f,%.3f,%.3f) R=(%.3f,%.3f,%.3f)" % [t, an, ph, fw[0].x, fw[0].y, fw[0].z, fw[1].x, fw[1].y, fw[1].z])
 			t += DT
@@ -119,5 +146,20 @@ func _ready() -> void:
 				if p0.y < min_y + 0.03 and p1.y < min_y + 0.03:
 					slide_sum += Vector2(p1.x - p0.x, p1.z - p0.z).length() / DT
 					slide_n += 1
+		# quanto o pé de apoio anda em volta de cada troca (do quadro anterior
+		# até 0,3 s depois): pulo + deslize juntos, em cm por troca
+		var troca_cm := 0.0
+		var n_trocas := 0
+		for i in range(1, data.size()):
+			if data[i][2] == data[i - 1][2] or not (String(data[i][2]).contains("Walk") or String(data[i][2]).contains("Run")):
+				continue
+			n_trocas += 1
+			for k2 in range(i, mini(i + 18, data.size())):
+				for j in 2:
+					var q0: Vector3 = data[k2 - 1][0][j]
+					var q1: Vector3 = data[k2][0][j]
+					if q0.y < min_y + 0.03 and q1.y < min_y + 0.03:
+						troca_cm += Vector2(q1.x - q0.x, q1.z - q0.z).length() * 100.0
+		print("APOIO %-17s pe_apoio_por_troca=%5.1f cm" % [name, troca_cm / maxf(n_trocas, 1)])
 		print("LOCO %-17s trocas=%3d  salto_fase=%.2f  pulo_pe=%5.1f cm  deslize=%5.1f cm/s" % [name, trocas, salto_fase, pulo * 100.0, 100.0 * slide_sum / maxf(slide_n, 1)])
 	get_tree().quit()

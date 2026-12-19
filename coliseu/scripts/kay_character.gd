@@ -422,6 +422,12 @@ func animate(f: Fighter, delta: float) -> void:
 var _leg_bones: Array[int] = []
 var _pelvis := -1
 var _loco_w := 0.0
+var _leg_anim := ""         # animação de passos atual da camada das pernas
+var _leg_prev := ""         # animação anterior, ainda saindo (transição)
+var _leg_xf := 1.0          # progresso da transição (0 = só a anterior, 1 = só a nova)
+const LEG_XF_TIME := 0.2
+var _leg_cyc := 0.0         # ritmo atual do ciclo de passos (ciclos por segundo)
+var _leg_prev_cyc := 0.0    # ritmo da animação anterior no momento da troca
 var _loco_phase := 0.0   # fase do ciclo de passos (0..1), igual para todas as animações de passo
 var _loco_tracks := {}   # nome da animação -> {osso: trilha}
 
@@ -508,27 +514,60 @@ func _overlay_legs(f: Fighter, delta: float) -> void:
 	var target := 0.0 if pick.is_empty() or f.is_dead() else 1.0
 	_loco_w = move_toward(_loco_w, target, delta * 6.0)
 	if pick.is_empty():
+		# parado: a camada não está sendo aplicada; ao voltar a andar não há
+		# pose anterior de passos para misturar
+		_leg_anim = ""
+		_leg_xf = 1.0
 		return
 	var a_name: String = pick[0]
 	if not ap.has_animation(a_name):
 		return
 	var a := ap.get_animation(a_name)
+	# troca de animação de passos: a anterior continua sendo lida na mesma fase
+	# e sai aos poucos (antes a nova entrava com peso total num só quadro)
+	if a_name != _leg_anim:
+		if _leg_anim != "" and ap.has_animation(_leg_anim) and _loco_w > 0.001:
+			_leg_prev = _leg_anim
+			_leg_prev_cyc = _leg_cyc
+			_leg_xf = 0.0
+		_leg_anim = a_name
 	# fase normalizada: ao trocar de animação (andar/correr/lado), o pé de
-	# apoio continua o mesmo, mesmo com ciclos de durações diferentes
-	_loco_phase = fmod(_loco_phase + delta * float(pick[1]) / a.length, 1.0)
+	# apoio continua o mesmo, mesmo com ciclos de durações diferentes.
+	# Durante a transição o ritmo também é misturado: tocar a animação antiga
+	# no ritmo da nova (passada longa em ritmo rápido) arrastava o pé apoiado.
+	var cyc := float(pick[1]) / a.length
+	if _leg_xf < 1.0:
+		var e := minf(1.0, _leg_xf + delta / LEG_XF_TIME)
+		cyc = lerpf(_leg_prev_cyc, cyc, e * e * (3.0 - 2.0 * e))
+	_leg_cyc = cyc
+	_loco_phase = fmod(_loco_phase + delta * cyc, 1.0)
 	if _loco_w <= 0.001:
 		return
+	var pa: Animation = null
+	var pk := 1.0   # peso da animação nova dentro da camada
+	if _leg_xf < 1.0:
+		_leg_xf = minf(1.0, _leg_xf + delta / LEG_XF_TIME)
+		pa = ap.get_animation(_leg_prev)
+		pk = _leg_xf * _leg_xf * (3.0 - 2.0 * _leg_xf)
 	var t := _loco_phase * a.length
 	var tracks := _tracks_for(a_name, a)
+	var ptracks := _tracks_for(_leg_prev, pa) if pa else {}
+	var pt := _loco_phase * pa.length if pa else 0.0
 	var w := _loco_w * _loco_w * (3.0 - 2.0 * _loco_w)
 	for b in _leg_bones + [_pelvis]:
 		var tr: int = tracks.get(b, -1)
 		if tr >= 0:
 			var q: Quaternion = a.rotation_track_interpolate(tr, t)
+			var ptr: int = ptracks.get(b, -1)
+			if ptr >= 0:
+				q = (pa.rotation_track_interpolate(ptr, pt) as Quaternion).slerp(q, pk)
 			skeleton.set_bone_pose_rotation(b, skeleton.get_bone_pose_rotation(b).slerp(q, w))
 	var tp: int = tracks.get(-_pelvis - 10, -1)
 	if tp >= 0:
 		var pp: Vector3 = a.position_track_interpolate(tp, t)
+		var ptp: int = ptracks.get(-_pelvis - 10, -1)
+		if ptp >= 0:
+			pp = (pa.position_track_interpolate(ptp, pt) as Vector3).lerp(pp, pk)
 		skeleton.set_bone_pose_position(_pelvis, skeleton.get_bone_pose_position(_pelvis).lerp(pp, w))
 
 
