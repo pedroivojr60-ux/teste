@@ -9,7 +9,8 @@ extends Node3D
 ## Uso: ... res://tools/locotest.tscn
 const DT := 1.0 / 60.0
 const SCEN := ["frente", "tras", "lado_esq", "lado_dir", "diag_frente", "diag_tras",
-	"andar_correr", "correr_andar", "mudancas_rapidas", "pos_combate", "circulo"]
+	"andar_correr", "correr_andar", "mudancas_rapidas", "pos_combate", "circulo",
+	"lado_rapido", "lado_acelera", "circulo_rapido"]
 
 func _target(name: String, t: float) -> Vector3:
 	match name:
@@ -34,7 +35,14 @@ func _target(name: String, t: float) -> Vector3:
 			return dirs[int(t / 0.35) % dirs.size()]
 		"pos_combate":
 			return Vector3(0, 0, -2.3)
-		"circulo":
+		"lado_rapido":
+			# velocidade lateral dos bots e do jogador (sem sprint): 4,4 m/s
+			return Vector3(4.4 + 0.2 * sin(t * 6.0), 0, 0)
+		"lado_acelera":
+			# de lado, 2,4 -> 4,6 m/s e volta (antes cruzava o limite da corrida lateral)
+			var q := clampf((t - 0.5) / 1.5, 0.0, 1.0) - clampf((t - 2.5) / 1.2, 0.0, 1.0)
+			return Vector3(-lerpf(2.4, 4.6, q), 0, 0)
+		"circulo", "circulo_rapido":
 			return Vector3.ZERO   # calculado no laço (depende da posição)
 	return Vector3.ZERO
 
@@ -90,14 +98,14 @@ func _ready() -> void:
 		var attacked := false
 		while t < 4.0:
 			var want := _target(name, t)
-			if name == "circulo":
+			if name == "circulo" or name == "circulo_rapido":
 				var c := Vector3(0, 0, -2.5)
 				var rad := b.position - c
 				rad.y = 0.0
 				var r := maxf(rad.length(), 0.01)
 				var tang := Vector3(-rad.z, 0, rad.x) / r
 				var r_want := 2.5 + 0.5 * sin(t * 2.3)
-				want = tang * 4.1 + rad / r * clampf((r_want - r) * 3.0, -1.5, 1.5)
+				want = tang * (4.6 if name == "circulo_rapido" else 4.1) + rad / r * clampf((r_want - r) * 3.0, -1.5, 1.5)
 				b.rotation.y = atan2(-(c - b.position).x, -(c - b.position).z)
 			var k := 1.0 - exp(-12.0 * DT)
 			b.velocity.x = lerpf(b.velocity.x, want.x, k)

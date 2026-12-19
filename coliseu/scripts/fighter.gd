@@ -527,9 +527,12 @@ func _die(killer: Fighter) -> void:
 func _update_movement(delta: float) -> void:
 	var wish := _get_wish_dir() if state != State.DEAD else Vector3.ZERO
 	var speed := move_speed
+	_sprint_factor = 0.0
 	if _wants_sprint() and state == State.IDLE and not blocking and stamina > 1.0 and wish.length() > 0.1:
-		speed = sprint_speed
-		stamina = maxf(0.0, stamina - 12.0 * delta)
+		_sprint_factor = _sprint_dir_factor(wish)
+	if _sprint_factor > 0.0:
+		speed = lerpf(move_speed, sprint_speed, _sprint_factor)
+		stamina = maxf(0.0, stamina - 12.0 * _sprint_factor * delta)
 		stamina_delay = 0.4
 	if blocking:
 		speed *= 0.6
@@ -702,6 +705,24 @@ func _release_pose_raw(p: float) -> Transform3D:
 
 # ---------------------------------------------------------------- Ganchos
 # Sobrescritos por Player e Bot.
+
+## Só dá para correr para a frente: o sprint vale com o movimento a até ~50°
+## da frente do corpo. Entre 45° e 55° ele diminui aos poucos (sem liga/desliga
+## nem velocidade "pulsando" quando a direção oscila no limite); de lado ou
+## para trás, anda na velocidade normal e não gasta vigor.
+const SPRINT_FULL_ANGLE := 45.0
+const SPRINT_NONE_ANGLE := 55.0
+var _sprint_factor := 0.0
+
+func _sprint_dir_factor(wish: Vector3) -> float:
+	var fwd := -global_transform.basis.z
+	fwd.y = 0.0
+	var w := Vector3(wish.x, 0.0, wish.z)
+	if fwd.length() < 0.01 or w.length() < 0.01:
+		return 0.0
+	var ang := rad_to_deg(fwd.normalized().angle_to(w.normalized()))
+	return 1.0 - smoothstep(SPRINT_FULL_ANGLE, SPRINT_NONE_ANGLE, ang)
+
 
 func _get_wish_dir() -> Vector3:
 	return Vector3.ZERO

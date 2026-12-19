@@ -616,6 +616,8 @@ const BACK_TO_SIDE := 128.0
 const SIDE_TO_BACK := 135.0
 const DIR_FILTER := 0.1         # s; só tira o tremor da direção
 const DIR_SNAP := 15.0          # mudança maior que isso é real: responde na hora
+## Ritmo máximo do passo lateral (velocidade de referência 2,4 m/s).
+const LAT_RATE_MAX := 2.0
 const RUN_EXIT := 0.4           # volta a andar 0,4 m/s abaixo do limite de correr
 
 
@@ -640,8 +642,8 @@ func _update_loco_choice(f: Fighter, delta: float) -> void:
 	_loco_cat = cat
 	lat = cat == "L" or cat == "R"
 	var edge := 4.2 if lat else 5.2
-	if cat == "B":
-		_loco_run = false
+	if cat == "B" or lat:
+		_loco_run = false   # não se corre de lado nem de costas
 	else:
 		# começa a correr no limite de antes; só volta a andar um pouco abaixo dele.
 		# (a corrida aceita velocidade menor sem escorregar; a caminhada tem ritmo
@@ -673,12 +675,9 @@ func _loco_pick(f: Fighter) -> Array:
 	var rate := 1.0
 	if _loco_cat == "L" or _loco_cat == "R":
 		var side := 1.0 if _loco_cat == "R" else -1.0
-		if not _loco_run:
-			n = "Walking_Strafe_Right" if side > 0.0 else "Walking_Strafe_Left"
-			rate = clampf(spd / 2.4, 0.5, 1.7)
-		else:
-			n = "Running_Strafe_Right" if side > 0.0 else "Running_Strafe_Left"
-			rate = clampf(spd / 4.5, 0.5, 1.4)
+		# sem corrida lateral: o passo de lado acompanha a velocidade pelo ritmo
+		n = "Walking_Strafe_Right" if side > 0.0 else "Walking_Strafe_Left"
+		rate = clampf(spd / 2.4, 0.5, LAT_RATE_MAX)
 	elif _loco_cat == "B":
 		n = "Walking_Backwards"
 		rate = clampf(spd / 2.2, 0.6, 1.6)
@@ -858,8 +857,8 @@ func _locomotion(f: Fighter) -> void:
 	var fwd := -v.z
 	var side := v.x
 	if absf(side) > absf(fwd) * 1.2:
-		if spd < 4.2 and ap.has_animation("Walking_Strafe_Left"):
-			_play("Walking_Strafe_Right" if side > 0.0 else "Walking_Strafe_Left", 0.2, clampf(spd / 2.4, 0.5, 1.7))
+		if ap.has_animation("Walking_Strafe_Left"):
+			_play("Walking_Strafe_Right" if side > 0.0 else "Walking_Strafe_Left", 0.2, clampf(spd / 2.4, 0.5, LAT_RATE_MAX))
 		else:
 			_play("Running_Strafe_Right" if side > 0.0 else "Running_Strafe_Left", 0.2, clampf(spd / 4.5, 0.5, 1.4))
 	elif fwd < 0.0:
